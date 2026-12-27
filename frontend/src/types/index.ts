@@ -48,6 +48,8 @@ export interface RxLine {
 
 export interface Prescription {
   id: string;
+  /** Phiếu dược sĩ chỉ chứa thuốc không kê đơn (L2) */
+  kind: "don-bac-si" | "phieu-duoc-si";
   patient: string;
   mine: boolean;
   allergies: string[];
@@ -62,7 +64,7 @@ export interface Prescription {
   imageId?: string;
 }
 
-export type OrderStatus = "cho-duyet" | "dang-chuan-bi" | "san-sang" | "hoan-thanh" | "tu-choi";
+export type OrderStatus = "dang-chuan-bi" | "san-sang" | "hoan-thanh" | "da-huy";
 
 export interface CartItem {
   slug: string;
@@ -71,6 +73,8 @@ export interface CartItem {
 
 export interface Order {
   id: string;
+  /** Đơn đã duyệt mà đơn đặt này dựa vào (L1) */
+  prescriptionId: string;
   createdAt: string;
   method: "giao" | "giu";
   place: string;

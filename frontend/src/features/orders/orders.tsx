@@ -30,7 +30,7 @@ export function Orders() {
                     {o.method === "giao" ? "Giao tận nơi" : "Giữ tại nhà thuốc"}
                   </h2>
                   <p className="text-brand-muted">
-                    Đơn {o.id}, đặt ngày {dmy(o.createdAt)}
+                    Đơn {o.id}, đặt ngày {dmy(o.createdAt)}, theo {o.prescriptionId}
                   </p>
                 </div>
                 <OrderStatusBadge status={o.status} />
@@ -50,12 +50,12 @@ export function Orders() {
               </p>
               {o.note && (
                 <div className="mt-4">
-                  <Notice tone={o.status === "tu-choi" ? "coral" : "teal"} title="Dược sĩ ghi chú">
+                  <Notice tone={o.status === "da-huy" ? "coral" : "teal"} title="Dược sĩ ghi chú">
                     {o.note}
                   </Notice>
                 </div>
               )}
-              {o.status !== "hoan-thanh" && (
+              {o.status !== "hoan-thanh" && o.status !== "da-huy" && (
                 <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-brand-line pt-4">
                   <SafeImage src={images.pharmacist_avatar} alt="" round className="size-12" sizes="48px" />
                   <p className="flex-1 basis-40">DS. Hoàng Mai Chi phụ trách đơn này</p>

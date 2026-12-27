@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { images } from "@/assets/images";
+import { SafeImage } from "@/components/media/safe-image";
 import { ScanLine } from "lucide-react";
 import { useState } from "react";
 import { BuyButton } from "@/features/medicines/buy-button";
@@ -53,18 +55,29 @@ export function Wallet() {
       <div className="grid gap-6">
         {list.map((p) => (
           <Card key={p.id} className="grid gap-6 md:grid-cols-[220px_1fr]">
-            <PrescriptionPhoto
-              imageId={p.imageId}
-              alt={`Ảnh đơn ${p.id}`}
-              className="aspect-[4/3] self-start"
-              sizes="220px"
-            />
+            {p.kind === "phieu-duoc-si" ? (
+              <SafeImage
+                src={images.pharmacist_avatar}
+                alt=""
+                className="aspect-[4/3] self-start"
+                sizes="220px"
+              />
+            ) : (
+              <PrescriptionPhoto
+                imageId={p.imageId}
+                alt={`Ảnh đơn ${p.id}`}
+                className="aspect-[4/3] self-start"
+                sizes="220px"
+              />
+            )}
             <div>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-semibold">Đơn {p.id}</h2>
+                  <h2 className="text-xl font-semibold">
+                    {p.kind === "phieu-duoc-si" ? "Phiếu dược sĩ" : "Đơn"} {p.id}
+                  </h2>
                   <p className="text-brand-muted">
-                    {p.doctor}, {p.clinic}. Kê ngày {dmy(p.date)}.
+                    {p.doctor}, {p.clinic}. {p.kind === "phieu-duoc-si" ? "Lập" : "Kê"} ngày {dmy(p.date)}.
                   </p>
                 </div>
                 <RxStatusBadge status={p.status} />

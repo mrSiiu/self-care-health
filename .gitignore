@@ -1,5 +1,7 @@
 # Môi trường
 .env
+.env.*
+!.env.example
 *.local
 
 # Dữ liệu DDXPlus và mô hình (file lớn, tải riêng)
@@ -15,6 +17,7 @@ backend/target/
 
 # Python
 __pycache__/
+.pytest_cache/
 *.py[cod]
 .venv/
 venv/
@@ -22,6 +25,7 @@ venv/
 
 # Node
 node_modules/
+frontend/.next/
 frontend/dist/
 
 # IDE / OS

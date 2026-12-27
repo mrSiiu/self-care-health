@@ -2,13 +2,13 @@
 
 import { images } from "@/assets/images";
 import Link from "next/link";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Card, Empty, Field, Notice, PageHeader } from "@/components/ui";
 import { PHARMACIES, PROFILE, getMedicine } from "@/mocks";
 import { useStore } from "@/store";
-import { maxQty } from "@/store/rules";
+import { cartProblem, maxQty } from "@/store/rules";
 import type { CartItem } from "@/types";
 import { money } from "@/lib/utils";
 
@@ -18,12 +18,17 @@ export function Cart() {
   const [address, setAddress] = useState(PROFILE.address);
   const [done, setDone] = useState(false);
   const items = cart.filter((i) => getMedicine(i.slug));
-  const rx = items.filter((i) => getMedicine(i.slug)!.rx);
-  const otc = items.filter((i) => !getMedicine(i.slug)!.rx);
+  // Xét lại từng món: đơn có thể đã hết hạn hoặc hết lượt mua sau khi thêm vào giỏ
+  const problems = items.flatMap((i) => {
+    const reason = cartProblem(state, i);
+    return reason ? [{ ...i, reason }] : [];
+  });
+  const valid = items.filter((i) => cartProblem(state, i) === null);
+  const rx = valid.filter((i) => getMedicine(i.slug)!.rx);
+  const otc = valid.filter((i) => !getMedicine(i.slug)!.rx);
   const sum = (l: CartItem[]) => l.reduce((n, i) => n + i.qty * getMedicine(i.slug)!.price, 0);
   const shops = PHARMACIES.filter((p) => rx.every((i) => p.stock.includes(i.slug)));
   const shop = shops.find((p) => p.id === shopId) ?? shops[0];
-  const blocked = rx.some((i) => i.qty > maxQty(state, i.slug));
 
   const lines = (list: CartItem[]) => (
     <ul className="divide-y divide-brand-line">
@@ -38,11 +43,7 @@ export function Cart() {
               <p className="text-brand-muted">
                 {med.pack}, {money(med.price)}
               </p>
-              {med.rx && (
-                <p className="text-brand-muted">
-                  {max > 0 ? `Đơn đã duyệt cho mua tối đa ${max}` : "Chưa có đơn đã duyệt còn hiệu lực"}
-                </p>
-              )}
+              <p className="text-brand-muted">Đơn đã duyệt cho mua tối đa {max}</p>
             </div>
             <div className="flex items-center rounded-field border border-[#8ba09e]">
               <button
@@ -73,7 +74,7 @@ export function Cart() {
     <>
       <PageHeader
         title="Giỏ hàng"
-        desc="Thuốc kê đơn nhận tại nhà thuốc. Thuốc không kê đơn được giao sau khi dược sĩ duyệt."
+        desc="Thuốc kê đơn nhận và trả tiền tại nhà thuốc. Thuốc không kê đơn đã duyệt được giao tận nơi."
       />
       {done && (
         <div className="mb-6">
@@ -94,6 +95,35 @@ export function Cart() {
         </Empty>
       ) : (
         <div className="grid gap-6">
+          {problems.length > 0 && (
+            <Card>
+              <h2 className="text-xl font-semibold">Chưa đặt được</h2>
+              <ul className="divide-y divide-brand-line">
+                {problems.map((i) => {
+                  const med = getMedicine(i.slug)!;
+                  const max = maxQty(state, i.slug);
+                  return (
+                    <li key={i.slug} className="flex flex-wrap items-center gap-4 py-4">
+                      <div className="min-w-0 flex-1 basis-56">
+                        <p className="font-semibold">
+                          {i.qty} × {med.name}
+                        </p>
+                        <p className="text-brand-coral-dark">{i.reason}</p>
+                      </div>
+                      {max > 0 && (
+                        <button className="btn btn-outline" onClick={() => setQty(i.slug, max)}>
+                          Giảm còn {max}
+                        </button>
+                      )}
+                      <button className="btn btn-outline" onClick={() => setQty(i.slug, 0)}>
+                        <Trash2 aria-hidden className="size-5" /> Bỏ khỏi giỏ
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
           {rx.length > 0 && (
             <Card className="grid gap-6 lg:grid-cols-[240px_1fr]">
               <SafeImage
@@ -127,10 +157,9 @@ export function Cart() {
                   </p>
                   <button
                     className="btn btn-primary"
-                    disabled={!shop || blocked}
+                    disabled={!shop}
                     onClick={() => {
-                      placeOrder("giu", shop!.name);
-                      setDone(true);
+                      setDone(placeOrder("giu", shop!.name));
                     }}
                   >
                     Yêu cầu giữ thuốc
@@ -149,7 +178,7 @@ export function Cart() {
               />
               <div>
                 <h2 className="text-xl font-semibold">Giao tận nơi</h2>
-                <p className="text-brand-muted">Thuốc không kê đơn. Giao sau khi dược sĩ duyệt.</p>
+                <p className="text-brand-muted">Thuốc không kê đơn, đã được duyệt.</p>
                 {lines(otc)}
                 <Field label="Địa chỉ nhận">
                   <input className="field" value={address} onChange={(e) => setAddress(e.target.value)} />
@@ -162,11 +191,10 @@ export function Cart() {
                     className="btn btn-primary"
                     disabled={!address.trim()}
                     onClick={() => {
-                      placeOrder("giao", address.trim());
-                      setDone(true);
+                      setDone(placeOrder("giao", address.trim()));
                     }}
                   >
-                    Gửi dược sĩ duyệt
+                    Đặt giao thuốc
                   </button>
                 </div>
               </div>

@@ -8,9 +8,10 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
+    "test": "vitest run",
     "format": "prettier --write .",
     "images": "node scripts/optimize-images.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^6.0.0",
@@ -30,7 +31,8 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "5.9"
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.9"

@@ -16,12 +16,13 @@ npm run build && npm start
 
 ## Lệnh
 
-| Lệnh                          | Việc                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| `npm run dev`                 | Chạy khi phát triển                                     |
-| `npm run check`               | Kiểm tra kiểu, ESLint và build. Chạy trước khi đẩy code |
-| `npm run format`              | Định dạng code bằng Prettier                            |
-| `npm run images -- <thư mục>` | Nén ảnh gốc thành WebP                                  |
+| Lệnh                          | Việc                                                          |
+| ----------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                 | Chạy khi phát triển                                           |
+| `npm run check`               | Kiểm tra kiểu, ESLint, test và build. Chạy trước khi đẩy code |
+| `npm test`                    | Test quy tắc mua thuốc (L1, L2)                               |
+| `npm run format`              | Định dạng code bằng Prettier                                  |
+| `npm run images -- <thư mục>` | Nén ảnh gốc thành WebP                                        |
 
 ## Cấu trúc
 
@@ -89,7 +90,22 @@ Trang chủ, `/tra-cuu` và `/kiem-tra-so-dang-ky` xem được khi chưa đăng
 
 1. Đăng nhập Người dùng: `/gui-don`, chọn "Thử với đơn mẫu", khớp từng dòng, gửi đơn.
 2. Đăng nhập Dược sĩ: mở đơn vừa gửi, đánh dấu đã đối chiếu, duyệt. Đơn DT-1058 bị chặn vì người bệnh dị ứng.
-3. Đăng nhập lại Người dùng: `/vi-don` cho thêm thuốc kê đơn vào giỏ, tối đa đúng số lượng trong đơn.
+3. Đăng nhập lại Người dùng: `/vi-don` cho giữ thuốc kê đơn và thêm thuốc không kê đơn vào giỏ, tối đa đúng số lượng đã duyệt.
+
+## Quy tắc mua thuốc
+
+Hàm `purchaseAction` trong `src/store/rules.ts` là nơi duy nhất quyết định nút mua, theo bảng "Nút mua" của `docs/thiet-ke.md`. Giỏ hàng và bước đặt hàng xét lại bằng chính hàm này. Khi nối API thì thay bằng trường `purchaseAction` của backend.
+
+Với dữ liệu mẫu, mở `/tra-cuu/<mã thuốc>`:
+
+| Mã thuốc                   | Nút                                                                  |
+| -------------------------- | -------------------------------------------------------------------- |
+| bất kỳ, khi chưa đăng nhập | Đăng nhập để gửi đơn                                                 |
+| `omeprazole-20`            | Gửi đơn thuốc                                                        |
+| `montelukast-10`           | Giữ tại nhà thuốc, hoặc "Đã đủ, xem giỏ hàng" khi giỏ đã đủ số lượng |
+| `paracetamol-500`          | Gặp dược sĩ                                                          |
+| `oresol`                   | Thêm vào giỏ                                                         |
+| `salbutamol-xit`           | Đơn hết hạn, cần đi khám lại                                         |
 
 ## Triển khai
 

@@ -42,8 +42,8 @@ export function MedicineDetail({ med }: { med: Medicine }) {
           </div>
           <p className="mt-4 text-brand-muted">
             {med.rx
-              ? "Chỉ bán khi có đơn đã được dược sĩ duyệt, nhận tại nhà thuốc."
-              : "Dược sĩ xem lại đơn trước khi giao tận nơi."}
+              ? "Chỉ bán khi có đơn bác sĩ đã được duyệt, nhận và trả tiền tại nhà thuốc."
+              : "Cần dược sĩ duyệt trước. Sau khi duyệt có thể giao tận nơi."}
           </p>
           <dl className="mt-6 divide-y divide-brand-line border-y border-brand-line">
             {facts.map(([k, v]) => (

@@ -2,16 +2,18 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { clearPrescriptionImages } from "@/lib/prescription-images";
-import { DEMO_TODAY, MEDICINES, getMedicine } from "@/mocks";
-import type { Account, CartItem, Order, Prescription } from "@/types";
-import { maxQty } from "./rules";
+import { MEDICINES, getMedicine } from "@/mocks";
+import type { Account, Order, Prescription } from "@/types";
+import { addItem, buildOrders, canBuy, maxQty, purchaseAction } from "./rules";
 import { SEED, type AppState } from "./state";
 
 /**
  * Kho dữ liệu phía trình duyệt, thay cho backend trong bản minh họa.
  * Khi nối API thật, giữ nguyên các hàm trong `useStore()` và đổi phần thân sang gọi máy chủ.
  */
-const KEY = "tram-thuoc-xa-nha/v2";
+const KEY = "tram-thuoc-xa-nha/v3";
+/** Bản lưu cũ: đơn đặt chưa gắn đơn thuốc nên không dùng lại được */
+const OLD_KEY = "tram-thuoc-xa-nha/v2";
 /** Mã tài khoản đang đăng nhập. sessionStorage giữ riêng cho từng tab, localStorage để tab mới mở vào luôn. */
 const SESSION_KEY = "tram-thuoc-xa-nha/phien";
 
@@ -45,6 +47,10 @@ function useStoreValue() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAccountId(sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY));
       setState(restore(localStorage.getItem(KEY)));
+      if (localStorage.getItem(OLD_KEY) !== null) {
+        localStorage.removeItem(OLD_KEY);
+        void clearPrescriptionImages();
+      }
     } catch {
       /* Trình duyệt chặn lưu trữ thì dùng dữ liệu mẫu */
     }
@@ -124,17 +130,6 @@ function useStoreValue() {
         setState(SEED);
         setToast("Đã khôi phục dữ liệu mẫu");
       },
-      addToCart: (slug: string) => {
-        patch((s) => {
-          const cur = s.cart.find((i) => i.slug === slug)?.qty ?? 0;
-          const qty = Math.min(cur + 1, maxQty(s, slug));
-          if (qty < 1) return {};
-          return {
-            cart: cur ? s.cart.map((i) => (i.slug === slug ? { ...i, qty } : i)) : [...s.cart, { slug, qty }],
-          };
-        });
-        setToast(`Đã thêm ${getMedicine(slug)?.name} vào giỏ`);
-      },
       setQty: (slug: string, qty: number) =>
         patch((s) => {
           const next = Math.min(qty, maxQty(s, slug));
@@ -145,29 +140,15 @@ function useStoreValue() {
                 : s.cart.map((i) => (i.slug === slug ? { ...i, qty: next } : i)),
           };
         }),
-      placeOrder: (method: Order["method"], place: string) => {
-        patch((s) => {
-          const mine = (i: CartItem) => !!getMedicine(i.slug)?.rx === (method === "giu");
-          const items = s.cart.filter(mine).filter((i) => i.qty <= maxQty(s, i.slug));
-          if (!items.length) return {};
-          const next = Math.max(...s.orders.map((o) => Number(o.id.slice(3)))) + 1;
-          const order: Order = {
-            id: `DH-${next}`,
-            createdAt: DEMO_TODAY,
-            method,
-            place,
-            items,
-            // Thuốc kê đơn đã có đơn được duyệt; thuốc không kê đơn vẫn chờ dược sĩ xem
-            status: method === "giu" ? "dang-chuan-bi" : "cho-duyet",
-          };
-          return { orders: [order, ...s.orders], cart: s.cart.filter((i) => !items.includes(i)) };
-        });
-        setToast(method === "giu" ? "Đã gửi yêu cầu giữ thuốc" : "Đã gửi đơn cho dược sĩ duyệt");
-      },
-      sendPrescription: (p: Omit<Prescription, "id" | "status">) => {
+      sendPrescription: (p: Omit<Prescription, "id" | "kind" | "status">) => {
         patch((s) => {
           const next = Math.max(...s.prescriptions.map((x) => Number(x.id.slice(3)))) + 1;
-          return { prescriptions: [{ ...p, id: `DT-${next}`, status: "cho-duyet" }, ...s.prescriptions] };
+          return {
+            prescriptions: [
+              { ...p, id: `DT-${next}`, kind: "don-bac-si", status: "cho-duyet" },
+              ...s.prescriptions,
+            ],
+          };
         });
         setToast("Đã gửi đơn cho dược sĩ");
       },
@@ -177,27 +158,44 @@ function useStoreValue() {
         }));
         setToast(status === "da-duyet" ? `Đã duyệt đơn ${id}` : `Đã yêu cầu bổ sung đơn ${id}`);
       },
-      reviewOrder: (id: string, ok: boolean, note?: string) => {
-        patch((s) => ({
-          orders: s.orders.map((o) =>
-            o.id === id ? { ...o, status: ok ? "dang-chuan-bi" : "tu-choi", note } : o,
-          ),
-        }));
-        setToast(ok ? `Đã duyệt đơn ${id}` : `Đã từ chối đơn ${id}`);
-      },
     }),
     [patch],
   );
+
+  // Tài khoản bị khóa giữa chừng thì coi như đã đăng xuất
+  const account = state.accounts.find((a) => a.id === accountId && a.state === "hoat-dong") ?? null;
+
+  /** Trả về false nếu quy tắc mua không cho phép */
+  const addToCart = (slug: string) => {
+    if (!account || !canBuy(purchaseAction(state, slug, true))) {
+      setToast("Thuốc này cần được duyệt trước khi mua");
+      return false;
+    }
+    patch((s) => ({ cart: addItem(s, slug) }));
+    setToast(`Đã thêm ${getMedicine(slug)?.name} vào giỏ`);
+    return true;
+  };
+
+  /** Xét lại quy tắc mua ngay lúc đặt. Trả về false nếu không món nào đặt được. */
+  const placeOrder = (method: Order["method"], place: string) => {
+    if (!account || !buildOrders(state, method, place).orders.length) {
+      setToast("Chưa đặt được. Hãy xem lại giỏ hàng");
+      return false;
+    }
+    patch((s) => {
+      const next = buildOrders(s, method, place);
+      return { orders: [...next.orders, ...s.orders], cart: next.cart };
+    });
+    setToast(method === "giu" ? "Đã gửi yêu cầu giữ thuốc" : "Đã đặt giao thuốc");
+    return true;
+  };
 
   const visibleMedicines = useMemo(
     () => MEDICINES.filter((m) => !state.hiddenMedicines.includes(m.slug)),
     [state.hiddenMedicines],
   );
 
-  // Tài khoản bị khóa giữa chừng thì coi như đã đăng xuất
-  const account = state.accounts.find((a) => a.id === accountId && a.state === "hoat-dong") ?? null;
-
-  return { ...state, state, ready, account, visibleMedicines, toast, ...actions };
+  return { ...state, state, ready, account, visibleMedicines, toast, ...actions, addToCart, placeOrder };
 }
 
 const Ctx = createContext<ReturnType<typeof useStoreValue> | null>(null);

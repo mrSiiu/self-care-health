@@ -209,11 +209,10 @@ export function RxStatusBadge({ status }: { status: RxStatus }) {
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const map: Record<OrderStatus, [Tone, LucideIcon, string]> = {
-    "cho-duyet": ["peach", Clock, "Chờ dược sĩ duyệt"],
     "dang-chuan-bi": ["teal", PackageCheck, "Đang chuẩn bị"],
     "san-sang": ["teal", PackageCheck, "Sẵn sàng"],
     "hoan-thanh": ["gray", CircleCheck, "Đã nhận"],
-    "tu-choi": ["coral", X, "Dược sĩ từ chối"],
+    "da-huy": ["coral", X, "Đã hủy"],
   };
   const [tone, icon, label] = map[status];
   return (

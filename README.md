@@ -1,51 +1,104 @@
-# Self-Care Health
+# Trạm Thuốc Xa Nhà
 
-**Nền tảng hỗ trợ tự chăm sóc sức khỏe tại nhà cho người sống một mình: sàng lọc triệu chứng, hướng dẫn chăm sóc và cảnh báo người thân, tích hợp Học máy.**
+Web nhà thuốc cho sinh viên, du học sinh và người đi làm xa nhà. Người dùng gửi ảnh đơn thuốc, AI đọc, người dùng xác nhận, dược sĩ duyệt, rồi mới đặt thuốc và nhận nhắc uống.
 
-> ⚠️ Hệ thống chỉ **hỗ trợ sàng lọc**. Hệ thống không chẩn đoán, không kê đơn, không đưa liều thuốc và không thay thế bác sĩ. Đây là đồ án học tập, chưa dùng cho người bệnh thật.
+> Đồ án học tập, dùng dữ liệu minh họa. AI không gợi ý thuốc, liều hay chẩn đoán. Web không có chức năng kê đơn.
 
-## Tính năng chính
-- **Sàng lọc triệu chứng:** người dùng chọn triệu chứng tiếng Việt. Hệ thống kiểm tra dấu hiệu nguy hiểm trước, sau đó chạy song song mô hình ML (train trên DDXPlus, 49 bệnh) và bộ luật (7 bệnh). Kết quả gồm tối đa 3 khả năng bệnh và mức xử lý (tự chăm sóc / khám trong 24–48 giờ / khám ngay).
-- **Hướng dẫn tự chăm sóc** cho 15 bệnh thường gặp, có ghi nguồn tham khảo.
-- **Tủ thuốc:** cảnh báo trùng hoạt chất, cảnh báo NSAID khi nghi sốt xuất huyết.
-- **Nhật ký và cảnh báo người thân:** nhắc ghi nhật ký lúc 8:00 và 20:00. Người dùng không phản hồi hoặc mức xử lý tăng thì hệ thống gửi email cho người thân.
+Thiết kế toàn hệ thống: [docs/thiet-ke.md](docs/thiet-ke.md).
 
-## Kiến trúc
-| Thành phần | Công nghệ | Thư mục |
-|---|---|---|
-| Backend | Spring Boot 3 (Java 21), modular monolith | [`backend/`](backend/) |
-| Dịch vụ ML | Python FastAPI | [`ml-service/`](ml-service/) |
-| Frontend | Next.js (App Router), TypeScript, Tailwind CSS v4 | [`frontend/`](frontend/) |
-| CSDL | PostgreSQL 16 + Flyway | [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration/) |
-| Email (demo) | Mailpit | [`docker-compose.yml`](docker-compose.yml) |
+## Hiện có gì
 
-## Tài liệu
-| # | Tài liệu | Nội dung |
-|---|---|---|
-| 1 | [Phân tích nghiệp vụ](docs/01-phan-tich-nghiep-vu.md) | Bối cảnh, phạm vi, tác nhân, quy trình, quy tắc BR01–BR14, use case, NFR, 15 bệnh, ngưỡng |
-| 2 | [Phân tích hệ thống + UML](docs/02-phan-tich-he-thong.md) | Use case phân rã, đặc tả, sơ đồ hoạt động, tuần tự, lớp, trạng thái; đề xuất Đ1–Đ6, BR15–BR20 |
-| 3 | [Thiết kế](docs/03-thiet-ke.md) | Kiến trúc, ERD, SQL, design pattern, API, bảo mật, scheduler |
-| 4 | [Học máy](docs/04-hoc-may.md) | Dữ liệu DDXPlus, đặc trưng, tăng cường dữ liệu, chọn mô hình, hiệu chỉnh xác suất, đánh giá an toàn. Code: [`ml-service/`](ml-service/) |
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 29 bảng với các luật chặn ở tầng dữ liệu.
+- Giao diện web chạy với **dữ liệu mẫu trong trình duyệt**, chưa nối backend.
+- Backend và `ml-service` mới có địa chỉ kiểm tra sức khỏe, chưa có nghiệp vụ.
 
-Các sơ đồ viết bằng PlantUML. Có thể xem bằng [planttext.com](https://www.planttext.com) hoặc extension PlantUML trên VS Code.
+| Dịch vụ | Công nghệ | Mở ra ngoài |
+| --- | --- | --- |
+| `frontend` | Next.js, chuyển tiếp `/api/v1/*` sang backend | Có |
+| `backend` | Spring Boot 3, Java 21, Flyway | Không |
+| `ml-service` | Python FastAPI, không thấy được CSDL | Không |
+| `postgres` | PostgreSQL 16 | Không |
+| `minio` | Lưu ảnh đơn thuốc, bucket riêng tư | Không |
+| `mailpit` | Nhận email thử | Không |
 
-## Chạy thử (đang dựng dần)
-Hiện chạy được phần hạ tầng (PostgreSQL, Mailpit) và giao diện web với dữ liệu minh họa, chưa nối backend.
+## Chạy
+
+Cần Docker Desktop đang chạy.
+
+1. Chép `.env.example` thành `.env`, điền `POSTGRES_PASSWORD` và `MINIO_ROOT_PASSWORD`. Cổng 3000 đang bận thì đổi `FRONTEND_PORT`.
+2. Chạy:
+
 ```bash
-cp .env.example .env
-docker compose up -d
-# Nạp schema (khi chưa có backend/Flyway):
-docker compose exec -T postgres psql -U hmnc -d hmnc < backend/src/main/resources/db/migration/V1__khoi_tao_csdl.sql
-# Xem email demo: http://localhost:8025
+docker compose up -d --build --wait
+docker compose ps
 ```
 
-Giao diện web (cần Node.js 20.9 trở lên), tài khoản demo xem ở [`frontend/README.md`](frontend/README.md):
+3. Mở `http://localhost:<FRONTEND_PORT>`. Địa chỉ `/api/v1/health` trả `{"status":"UP"}` là web đã nối được tới backend và CSDL.
+
+Dừng bằng `docker compose down`, dữ liệu vẫn còn. **Không thêm `-v`**, vì tùy chọn đó xóa toàn bộ CSDL và ảnh.
+
+### Mở thêm cổng khi phát triển
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait
+```
+
+Các cổng chỉ mở trên máy này: PostgreSQL 5434, MinIO 9000 và 9001, Mailpit 8026 (xem email) và 1026 (SMTP), backend 8080, `ml-service` 8000. Đổi cổng trong `.env`.
+
+### Vì sao dùng image MinIO của Chainguard
+
+`docker-compose.yml` dùng `cgr.dev/chainguard/minio` thay cho `minio/minio`:
+
+- Khi dựng dự án (12/2026), `minio/minio` trên Docker Hub và `quay.io/minio/minio` đều từ chối tải khi không đăng nhập, `dl.min.io` không còn cho tải bản chạy sẵn.
+- Image của Chainguard dựng từ mã nguồn MinIO, tải được không cần tài khoản, chạy bằng người dùng không phải root và có sẵn lệnh `mc` để tạo bucket.
+- Image được ghim bằng mã `sha256` nên máy nào cũng chạy đúng một bản. Muốn nâng cấp thì đổi mã này rồi chạy lại các kiểm tra.
+
+## Kiểm tra CSDL
+
+Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 29:
+
+```bash
+docker compose exec postgres psql -U tram_thuoc -d tram_thuoc -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'"
+```
+
+Xem danh sách bảng (nếu đã đổi `POSTGRES_USER`, `POSTGRES_DB` thì sửa tên trong lệnh):
+
+```bash
+docker compose exec postgres psql -U tram_thuoc -d tram_thuoc -c "\dt"
+```
+
+Flyway tự chạy các tệp trong [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration/) khi backend khởi động. Không sửa V1 đến V5; thay đổi mới bắt đầu từ V6.
+
+## Test
+
+Test backend chạy trên PostgreSQL 16 thật bằng Testcontainers, nên cần Docker và JDK 21 trở lên.
+
+```bash
+cd backend
+./mvnw test          # Windows: .\mvnw.cmd test
+```
+
+Test quy tắc mua thuốc của giao diện:
+
 ```bash
 cd frontend
 npm install
-npm run dev   # http://localhost:3000
+npm test
 ```
 
+## Thư mục
 
-## Dữ liệu
-Bộ dữ liệu **DDXPlus** (Fansi Tchango et al., NeurIPS 2022, Figshare 20043374) không được đưa vào repo. Xem hướng dẫn tải ở [`data/README.md`](data/README.md).
+| Thư mục | Nội dung |
+| --- | --- |
+| [`frontend/`](frontend/) | Giao diện, tài khoản demo |
+| [`backend/`](backend/) | API, migration, test luật |
+| [`ml-service/`](ml-service/) | `app/nha_thuoc.py` là dịch vụ đang chạy. Phần còn lại là mã cũ, xem mục dưới |
+| [`docs/`](docs/) | `thiet-ke.md` là thiết kế hiện hành. Các tệp `01` đến `04` thuộc đề tài cũ |
+
+## Mã dự đoán bệnh cũ: không được dùng
+
+`ml-service/` còn mã của đề tài trước, dự đoán bệnh từ triệu chứng: `app/main.py` và các tệp đi kèm, `ddx/`, `scripts/`, `config/`, `Dockerfile`, `requirements.txt`. **Không chạy, không gọi và không nối mã này vào hệ thống**, vì AI của Trạm Thuốc Xa Nhà không được chẩn đoán (luật L3).
+
+- Docker Compose chỉ dựng `Dockerfile.nha-thuoc`, image đó chỉ chứa `app/nha_thuoc.py`.
+- `scripts/sinh_sql_benh.py` sinh dữ liệu cho bảng `benh` của CSDL cũ, không dùng được với CSDL hiện tại.
+- Mã được giữ tạm và sẽ xử lý khi làm phần AI.

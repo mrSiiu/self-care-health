@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: tram-thuoc-xa-nha
+  datasource:
+    # Mặc định dùng khi chạy backend ngoài Docker cùng docker-compose.dev.yml. Mật khẩu luôn lấy từ môi trường.
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/tram_thuoc}
+    username: ${DB_USER:tram_thuoc}
+    password: ${DB_PASSWORD}
+
+server:
+  shutdown: graceful
+
+# Chỉ mở GET /api/v1/health, trả {"status":"UP"} khi kết nối được CSDL
+management:
+  endpoints:
+    web:
+      base-path: /api/v1
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never

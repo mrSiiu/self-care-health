@@ -1,5 +1,8 @@
 # ML service (Python FastAPI) – Giai đoạn 4
 
+> **Mã cũ, không được dùng.** Tài liệu này mô tả phần dự đoán bệnh của đề tài trước, trái luật L3 (AI không chẩn đoán).
+> Dịch vụ đang chạy là `app/nha_thuoc.py`, dựng bằng `Dockerfile.nha-thuoc`. Xem [README gốc](../README.md).
+
 Mô hình dự đoán bệnh từ triệu chứng, train trên **DDXPlus** (49 bệnh, ~1,3 triệu ca), và service FastAPI
 mà backend gọi qua `HttpMlAdapter`. Hợp đồng API: [docs/03-thiet-ke.md](../docs/03-thiet-ke.md), mục 2.
 Phương pháp và cách đánh giá: [docs/04-hoc-may.md](../docs/04-hoc-may.md).

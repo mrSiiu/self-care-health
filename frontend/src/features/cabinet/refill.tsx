@@ -9,7 +9,7 @@ import { Banner, Card, Empty, Field, Notice, Toggle } from "@/components/ui";
 import { DEMO_TODAY, getMedicine } from "@/mocks";
 import { newId } from "@/lib/id";
 import { useStore } from "@/store";
-import { rxPacksLeft } from "@/store/rules";
+import { maxQty, purchaseAction } from "@/store/rules";
 import { addDays, cx, daysFromToday, dmy } from "@/lib/utils";
 
 export function Refill() {
@@ -45,7 +45,8 @@ export function Refill() {
           )}
           <div className="grid gap-4">
             {list.map((c) => {
-              const packs = c.med.rx ? rxPacksLeft(state, c.slug) : null;
+              const packs = maxQty(state, c.slug);
+              const action = purchaseAction(state, c.slug, true);
               return (
                 <Card key={c.id} className="flex flex-wrap items-center gap-5 !p-5">
                   <SafeImage src={images.product_placeholder} alt="" className="size-20" sizes="80px" />
@@ -68,11 +69,13 @@ export function Refill() {
                       ))}
                     </div>
                     <p className="mt-2 text-brand-muted">
-                      {packs === null
-                        ? "Mua không cần đơn"
-                        : packs > 0
-                          ? `Đơn đã duyệt còn mua được ${packs} hộp`
-                          : "Đơn cũ đã mua hết, cần đơn mới từ bác sĩ"}
+                      {packs > 0
+                        ? `Đơn đã duyệt còn mua được ${packs}`
+                        : action === "GAP_DUOC_SI"
+                          ? "Cần dược sĩ duyệt trước khi mua"
+                          : action === "DON_HET_HAN"
+                            ? "Đơn cũ đã hết hạn, cần đơn mới từ bác sĩ"
+                            : "Cần đơn bác sĩ đã duyệt để mua"}
                     </p>
                   </div>
                   <BuyButton med={c.med} />
@@ -132,7 +135,7 @@ export function Refill() {
               {!appointments.length && <li className="py-4 text-brand-muted">Chưa có lịch nào.</li>}
             </ul>
           </Card>
-          <Card>
+          <Card id="tai-kham">
             <form onSubmit={add} className="grid gap-4">
               <h2 className="text-xl font-semibold">Thêm lịch tái khám</h2>
               <Field label="Nơi khám">

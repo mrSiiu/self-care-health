@@ -1,0 +1,3 @@
+# Gói cho app/nha_thuoc.py. requirements.txt là của mã dự đoán bệnh cũ.
+fastapi==0.168.5
+uvicorn==0.58.0

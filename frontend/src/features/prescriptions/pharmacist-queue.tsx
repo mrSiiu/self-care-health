@@ -6,23 +6,13 @@ import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Card, Empty, Notice, PageHeader, RxBadge } from "@/components/ui";
 import { PrescriptionPhoto } from "@/features/prescriptions/prescription-photo";
-import { PROFILE, getMedicine } from "@/mocks";
+import { getMedicine } from "@/mocks";
 import { useStore } from "@/store";
-import type { Order, Prescription } from "@/types";
 import { allergyHits, cx, dmy, duplicateIngredients } from "@/lib/utils";
 
-type Entry = { kind: "rx"; id: string; rx: Prescription } | { kind: "order"; id: string; order: Order };
-
 export function PharmacistQueue() {
-  const { account, prescriptions, orders, cabinet, reviewPrescription, reviewOrder } = useStore();
-  const queue: Entry[] = [
-    ...prescriptions
-      .filter((p) => p.status === "cho-duyet")
-      .map((rx) => ({ kind: "rx" as const, id: rx.id, rx })),
-    ...orders
-      .filter((o) => o.status === "cho-duyet")
-      .map((order) => ({ kind: "order" as const, id: order.id, order })),
-  ];
+  const { account, prescriptions, cabinet, reviewPrescription } = useStore();
+  const queue = prescriptions.filter((p) => p.status === "cho-duyet");
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [compared, setCompared] = useState(false);
@@ -33,23 +23,14 @@ export function PharmacistQueue() {
     setCompared(false);
   };
 
-  const lines = !cur
-    ? []
-    : cur.kind === "rx"
-      ? cur.rx.lines.map((l) => ({
-          slug: l.slug,
-          name: `${l.name} ${l.strength}`,
-          detail: l.usage,
-          qty: `${l.qty} ${l.unit}`,
-        }))
-      : cur.order.items.map((i) => ({
-          slug: i.slug,
-          name: getMedicine(i.slug)!.name,
-          detail: getMedicine(i.slug)!.pack,
-          qty: `${i.qty} hộp hoặc chai`,
-        }));
-  const isMine = cur?.kind === "order" || (cur?.kind === "rx" && cur.rx.mine);
-  const allergies = cur?.kind === "rx" ? cur.rx.allergies : PROFILE.allergies;
+  const lines = (cur?.lines ?? []).map((l) => ({
+    slug: l.slug,
+    name: `${l.name} ${l.strength}`,
+    detail: l.usage,
+    qty: `${l.qty} ${l.unit}`,
+  }));
+  const isMine = !!cur?.mine;
+  const allergies = cur?.allergies ?? [];
   const allergy = [...new Set(lines.flatMap((l) => allergyHits(l.slug, allergies, l.name)))];
   const asUsing = lines.filter((l) => l.slug).map((l) => ({ slug: l.slug!, status: "dang-dung" as const }));
   const dup = duplicateIngredients([...(isMine ? cabinet : []), ...asUsing]).filter((d) =>
@@ -60,13 +41,11 @@ export function PharmacistQueue() {
 
   function decide(ok: boolean) {
     if (!cur) return;
-    if (cur.kind === "rx")
-      reviewPrescription(
-        cur.id,
-        ok ? "da-duyet" : "can-bo-sung",
-        note.trim() || "Đã đối chiếu với ảnh đơn gốc.",
-      );
-    else reviewOrder(cur.id, ok, note.trim() || undefined);
+    reviewPrescription(
+      cur.id,
+      ok ? "da-duyet" : "can-bo-sung",
+      note.trim() || "Đã đối chiếu với ảnh đơn gốc.",
+    );
     select(null);
   }
 
@@ -98,19 +77,11 @@ export function PharmacistQueue() {
                     q.id === cur.id ? "border-brand-teal" : "border-transparent hover:border-brand-line",
                   )}
                 >
-                  {q.kind === "rx" ? (
-                    <PrescriptionPhoto imageId={q.rx.imageId} alt="" className="size-16" sizes="64px" />
-                  ) : (
-                    <SafeImage src={images.product_placeholder} alt="" className="size-16" sizes="64px" />
-                  )}
+                  <PrescriptionPhoto imageId={q.imageId} alt="" className="size-16" sizes="64px" />
                   <span className="min-w-0">
-                    <strong className="block">{q.kind === "rx" ? q.rx.patient : PROFILE.name}</strong>
-                    <span className="block text-brand-muted">
-                      {q.kind === "rx" ? "Đơn thuốc" : "Đơn mua"} {q.id}
-                    </span>
-                    <span className="block text-sm text-brand-muted">
-                      {q.kind === "rx" ? q.rx.sentAt : dmy(q.order.createdAt)}
-                    </span>
+                    <strong className="block">{q.patient}</strong>
+                    <span className="block text-brand-muted">Đơn thuốc {q.id}</span>
+                    <span className="block text-sm text-brand-muted">{q.sentAt}</span>
                   </span>
                 </button>
               </li>
@@ -120,28 +91,22 @@ export function PharmacistQueue() {
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-semibold">
-                  {cur.kind === "rx" ? cur.rx.patient : PROFILE.name}
-                </h2>
+                <h2 className="text-2xl font-semibold">{cur.patient}</h2>
                 <p className="text-brand-muted">
-                  {cur.kind === "rx"
-                    ? `Đơn ${cur.id}, ${cur.rx.doctor}, ${cur.rx.clinic}, kê ngày ${dmy(cur.rx.date)}`
-                    : `Đơn mua ${cur.id}, giao đến ${cur.order.place}`}
+                  Đơn {cur.id}, {cur.doctor}, {cur.clinic}, kê ngày {dmy(cur.date)}
                 </p>
               </div>
               <Badge tone={allergies.length ? "coral" : "gray"}>
                 {allergies.length ? `Dị ứng: ${allergies.join(", ")}` : "Không ghi dị ứng"}
               </Badge>
             </div>
-            {cur.kind === "rx" && (
-              <PrescriptionPhoto
-                whole
-                imageId={cur.rx.imageId}
-                alt={`Ảnh đơn gốc ${cur.id}`}
-                className={cx("mt-5", cur.rx.imageId ? "aspect-[4/3]" : "aspect-[3/2]")}
-              />
-            )}
-            {cur.kind === "rx" && !cur.rx.imageId && (
+            <PrescriptionPhoto
+              whole
+              imageId={cur.imageId}
+              alt={`Ảnh đơn gốc ${cur.id}`}
+              className={cx("mt-5", cur.imageId ? "aspect-[4/3]" : "aspect-[3/2]")}
+            />
+            {!cur.imageId && (
               <p className="mt-2 text-brand-muted">
                 Ảnh mẫu dùng chung, nội dung có thể khác các dòng bên dưới.
               </p>
@@ -155,7 +120,7 @@ export function PharmacistQueue() {
                       Thuốc
                     </th>
                     <th scope="col" className="py-2 pr-4">
-                      {cur.kind === "rx" ? "Cách dùng ghi trên đơn" : "Quy cách"}
+                      Cách dùng ghi trên đơn
                     </th>
                     <th scope="col" className="py-2">
                       Số lượng
@@ -215,24 +180,19 @@ export function PharmacistQueue() {
                 checked={compared}
                 onChange={(e) => setCompared(e.target.checked)}
               />
-              {cur.kind === "rx"
-                ? "Tôi đã đối chiếu từng dòng với ảnh đơn gốc"
-                : "Tôi đã xem số lượng và thuốc người mua đang dùng"}
+              Tôi đã đối chiếu từng dòng với ảnh đơn gốc
             </label>
             <label className="mt-4 block">
               <span className="mb-1.5 block font-medium">Ghi chú cho người dùng</span>
               <textarea rows={2} className="field" value={note} onChange={(e) => setNote(e.target.value)} />
-              <span className="mt-1 block text-sm text-brand-muted">
-                Bắt buộc khi {cur.kind === "rx" ? "yêu cầu bổ sung" : "từ chối"}.
-              </span>
+              <span className="mt-1 block text-sm text-brand-muted">Bắt buộc khi yêu cầu bổ sung.</span>
             </label>
             <div className="mt-5 flex flex-wrap gap-3">
               <button className="btn btn-teal" disabled={!canApprove} onClick={() => decide(true)}>
                 <Check aria-hidden className="size-5" /> Duyệt đơn
               </button>
               <button className="btn btn-outline" disabled={!note.trim()} onClick={() => decide(false)}>
-                <MessageSquareWarning aria-hidden className="size-5" />{" "}
-                {cur.kind === "rx" ? "Yêu cầu bổ sung" : "Từ chối"}
+                <MessageSquareWarning aria-hidden className="size-5" /> Yêu cầu bổ sung
               </button>
             </div>
           </Card>

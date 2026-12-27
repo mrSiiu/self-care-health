@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
     // Chỉ tối ưu ảnh do khâu build tạo ra
     localPatterns: [{ pathname: "/_next/static/media/**", search: "" }],
   },
+  // Trình duyệt chỉ gọi cùng địa chỉ với web. Giá trị được chốt khi build, nên Docker truyền qua build arg.
+  rewrites: async () => [
+    {
+      source: "/api/v1/:path*",
+      destination: `${process.env.BACKEND_URL ?? "http://localhost:8080"}/api/v1/:path*`,
+    },
+  ],
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 
