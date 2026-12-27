@@ -2,7 +2,7 @@
 
 import { images } from "@/assets/images";
 import Link from "next/link";
-import { Camera, Check, FileCheck2, Plus, Trash2 } from "lucide-react";
+import { Camera, Check, FileCheck2, FileUp, Plus, Trash2 } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Card, Field, Notice, PageHeader } from "@/components/ui";
@@ -14,6 +14,7 @@ import {
   compressImage,
   savePrescriptionImage,
 } from "@/lib/prescription-images";
+import { ApiSendPrescription } from "@/features/prescriptions/api-send-prescription";
 import { useStore } from "@/store";
 import { allergyHits, cx, dmy, matchMedicine } from "@/lib/utils";
 
@@ -55,6 +56,14 @@ const sample = (): Row[] =>
 const complete = (r: Row) => !!(r.name.trim() && r.usage.trim() && Number(r.qty) > 0);
 
 export function SendPrescription() {
+  const { authMode, apiToken } = useStore();
+  if (authMode === "api" && apiToken) {
+    return <ApiSendPrescription token={apiToken} />;
+  }
+  return <DemoSendPrescription />;
+}
+
+function DemoSendPrescription() {
   const { sendPrescription, notify } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -66,6 +75,48 @@ export function SendPrescription() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [dragging, setDragging] = useState(false);
+
+  const activeStep = sent ? 3 : photo ? 2 : 1;
+  const stepper = (
+    <ol className="mb-6 grid gap-2 rounded-card border border-pe-border bg-white p-3 shadow-card sm:grid-cols-3">
+      {[
+        { step: 1, label: "Tải ảnh đơn thuốc" },
+        { step: 2, label: "Nhập & đối chiếu dòng thuốc" },
+        { step: 3, label: "Chờ dược sĩ duyệt" },
+      ].map((item) => {
+        const done = activeStep > item.step;
+        const current = activeStep === item.step;
+        return (
+          <li
+            key={item.step}
+            className={cx(
+              "flex items-center gap-2.5 rounded-field px-3 py-2 text-xs font-semibold sm:text-sm",
+              current
+                ? "bg-pe-teal-soft text-pe-teal"
+                : done
+                  ? "text-pe-success"
+                  : "text-pe-muted",
+            )}
+          >
+            <span
+              className={cx(
+                "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold",
+                current
+                  ? "bg-pe-teal text-white"
+                  : done
+                    ? "bg-pe-success text-white"
+                    : "bg-pe-surface text-pe-muted",
+              )}
+            >
+              {done ? <Check aria-hidden className="size-3.5" /> : item.step}
+            </span>
+            <span>{item.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   const isSample = photo?.kind === "sample";
   const previewUrl = photo?.kind === "upload" ? photo.url : null;
@@ -149,9 +200,9 @@ export function SendPrescription() {
   if (sent)
     return (
       <Card className="mx-auto max-w-2xl py-12 text-center">
-        <FileCheck2 aria-hidden className="mx-auto size-14 text-brand-teal" strokeWidth={1.5} />
+        <FileCheck2 aria-hidden className="mx-auto size-14 text-pe-teal" strokeWidth={1.5} />
         <h1 className="mt-4 text-3xl font-bold">Đã gửi đơn cho dược sĩ</h1>
-        <p className="mx-auto mt-3 max-w-md text-brand-muted">
+        <p className="mx-auto mt-3 max-w-md text-pe-muted">
           Đơn nằm trong ví đơn thuốc với trạng thái chờ duyệt. Thuốc kê đơn chỉ mua được sau khi dược sĩ
           duyệt.
         </p>
@@ -178,7 +229,10 @@ export function SendPrescription() {
       <PageHeader
         title="Gửi đơn thuốc"
         desc="Chụp rõ cả tờ đơn. Bạn so từng dòng với ảnh gốc, sau đó dược sĩ kiểm tra lại lần nữa."
-      />
+      >
+        <Badge tone="amber">Dữ liệu minh họa</Badge>
+      </PageHeader>
+      {stepper}
       <input
         ref={fileRef}
         type="file"
@@ -191,34 +245,73 @@ export function SendPrescription() {
       />
 
       {!photo ? (
-        <Card className="grid gap-8 md:grid-cols-2 md:items-center">
-          <div>
-            <h2 className="text-2xl font-semibold">Chọn ảnh đơn thuốc</h2>
-            <ul className="mt-4 list-disc space-y-1 pl-5 text-brand-muted">
-              <li>Đặt đơn trên mặt phẳng, đủ sáng, không bóng tay.</li>
-              <li>Thấy đủ tên bác sĩ, ngày kê và mọi dòng thuốc.</li>
-              <li>Đơn viết tay khó đọc thì bạn nhập lại bằng tay.</li>
-            </ul>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button className="btn btn-primary" onClick={() => fileRef.current?.click()}>
+        <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr]">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              void pick(e.dataTransfer.files?.[0]);
+            }}
+            className={cx(
+              "rounded-card border-2 border-dashed p-8 text-center transition-colors sm:p-10",
+              dragging
+                ? "border-pe-teal bg-pe-teal-soft/70"
+                : "border-pe-teal/45 bg-pe-teal-soft/25",
+            )}
+          >
+            <span className="mx-auto grid size-14 place-items-center rounded-full bg-white text-pe-teal shadow-card">
+              <FileUp aria-hidden className="size-7" />
+            </span>
+            <h2 className="mt-4 text-xl font-bold text-pe-ink">Kéo thả hoặc chọn ảnh đơn thuốc</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-pe-muted">
+              Hỗ trợ JPG, PNG hoặc WebP tối đa {MAX_UPLOAD_MB} MB. Chưa có ảnh? Bạn có thể thử ngay bằng đơn
+              mẫu minh họa.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                className="btn btn-primary h-11 rounded-full px-6"
+                onClick={() => fileRef.current?.click()}
+              >
                 <Camera aria-hidden className="size-5" /> Chụp hoặc chọn ảnh
               </button>
-              <button className="btn btn-outline" onClick={loadSample}>
+              <button
+                type="button"
+                className="btn btn-outline h-11 rounded-full px-5"
+                onClick={loadSample}
+              >
                 Thử với đơn mẫu
               </button>
             </div>
             {error && (
-              <p role="alert" className="mt-4 font-medium text-[#a12d1a]">
+              <p role="alert" className="mt-4 font-medium text-pe-danger">
                 {error}
               </p>
             )}
           </div>
-          <SafeImage
-            src={images.step_upload}
-            alt="Ví dụ ảnh chụp đơn thuốc rõ nét trên bàn"
-            className="aspect-[3/2]"
-          />
-        </Card>
+
+          <Card className="space-y-4">
+            <h2 className="text-lg font-bold text-pe-ink">Hướng dẫn chụp đơn rõ nét</h2>
+            <SafeImage
+              src={images.step_upload}
+              alt="Ví dụ ảnh chụp đơn thuốc rõ nét trên bàn"
+              className="aspect-[16/9] rounded-xl"
+            />
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-pe-muted">
+              <li>Đặt đơn trên mặt phẳng, đủ sáng, không bóng tay.</li>
+              <li>Thấy đủ tên bác sĩ, ngày kê và mọi dòng thuốc.</li>
+              <li>Đơn viết tay khó đọc thì bạn nhập lại bằng tay.</li>
+            </ul>
+            <Link href="/vi-don" className="inline-block text-sm font-semibold text-pe-teal hover:underline">
+              Xem ví đơn thuốc &rarr;
+            </Link>
+          </Card>
+        </div>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="lg:sticky lg:top-24">
@@ -226,14 +319,14 @@ export function SendPrescription() {
               <SafeImage
                 src={photo.kind === "upload" ? photo.url : images.step_upload}
                 alt="Ảnh đơn gốc"
-                className={isSample ? "aspect-[3/2] shadow-soft" : "aspect-[3/4] shadow-soft"}
+                className={isSample ? "aspect-[3/2] shadow-card" : "aspect-[3/4] shadow-card"}
                 imgClassName={isSample ? "" : "!object-contain"}
                 preload
               />
               {isSample && focused?.box && (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute rounded-md border-[3px] border-brand-coral bg-brand-coral/10 transition-all duration-200"
+                  className="pointer-events-none absolute rounded-md border-[3px] border-pe-coral bg-pe-danger/10 transition-all duration-200"
                   style={{
                     left: `${focused.box.x}%`,
                     top: `${focused.box.y}%`,
@@ -244,7 +337,7 @@ export function SendPrescription() {
               )}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-brand-muted">
+              <p className="text-pe-muted">
                 {isSample ? "Chọn một dòng để thấy vị trí trên ảnh." : "Ảnh đơn gốc của bạn"}
               </p>
               <button className="btn btn-quiet" onClick={() => fileRef.current?.click()}>
@@ -259,12 +352,12 @@ export function SendPrescription() {
                 Đây là dữ liệu dựng sẵn cho ảnh mẫu, chưa phải mô hình đọc đơn thật.
               </Notice>
             ) : (
-              <Notice tone="peach" title="Nhập lại các dòng trên đơn">
+              <Notice tone="amber" title="Nhập lại các dòng trên đơn">
                 Bản minh họa chưa nối mô hình đọc ảnh, nên ảnh của bạn cần nhập bằng tay.
               </Notice>
             )}
             {error && (
-              <p role="alert" className="font-medium text-[#a12d1a]">
+              <p role="alert" className="font-medium text-pe-danger">
                 {error}
               </p>
             )}
@@ -279,11 +372,11 @@ export function SendPrescription() {
                   onFocus={() => setFocus(r.key)}
                   onClick={() => setFocus(r.key)}
                   className={cx(
-                    "rounded-card border-2 bg-white p-5 shadow-soft",
+                    "rounded-card border-2 bg-white p-5 shadow-card",
                     focus === r.key
-                      ? "border-brand-coral"
+                      ? "border-pe-coral"
                       : r.ok
-                        ? "border-brand-teal"
+                        ? "border-pe-teal"
                         : "border-transparent",
                   )}
                 >
@@ -291,12 +384,12 @@ export function SendPrescription() {
                     <h2 className="font-semibold">Dòng {i + 1}</h2>
                     <div className="flex items-center gap-2">
                       {r.confidence !== undefined && (
-                        <Badge tone={unsure ? "peach" : "gray"}>
+                        <Badge tone={unsure ? "amber" : "gray"}>
                           {unsure ? `Chữ khó đọc, rõ ${r.confidence}%` : `Đọc rõ ${r.confidence}%`}
                         </Badge>
                       )}
                       <button
-                        className="grid size-10 place-items-center rounded-field text-brand-muted hover:bg-brand-mist"
+                        className="grid size-10 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
                         aria-label={`Xóa dòng ${i + 1}`}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -354,14 +447,14 @@ export function SendPrescription() {
                     </button>
                   </div>
                   {complete(r) && !med && (
-                    <p className="mt-3 text-brand-muted">
+                    <p className="mt-3 text-pe-muted">
                       Chưa khớp với danh mục. Xem lại tên và hàm lượng; nếu đơn ghi đúng như vậy, dược sĩ sẽ
                       tự kiểm tra.
                     </p>
                   )}
                   {hits.length > 0 && (
                     <div className="mt-4">
-                      <Notice tone="coral" title={`Hồ sơ của bạn ghi dị ứng ${hits.join(", ")}`}>
+                      <Notice tone="danger" title={`Hồ sơ của bạn ghi dị ứng ${hits.join(", ")}`}>
                         Chưa dùng thuốc này. Báo ngay cho bác sĩ kê đơn hoặc dược sĩ.
                       </Notice>
                     </div>
@@ -395,7 +488,7 @@ export function SendPrescription() {
                   <input className="field" value={clinic} onChange={(e) => setClinic(e.target.value)} />
                 </Field>
               </div>
-              <p className="mt-5 text-brand-muted">
+              <p className="mt-5 text-pe-muted">
                 Chỉ sửa cho đúng với tờ đơn. Muốn đổi thuốc hoặc đổi liều, hãy hỏi bác sĩ kê đơn.
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-4">

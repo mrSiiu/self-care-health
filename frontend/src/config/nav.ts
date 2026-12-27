@@ -16,14 +16,14 @@ import {
   Stethoscope,
   UserCheck,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/ui/icons";
 import type { Role } from "@/types";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
 }
 export interface NavGroup {
   title: string;
@@ -93,7 +93,7 @@ export const MORE_NAV: NavGroup[] = [
 /** Nơi đến sau khi đăng nhập: trang đang xem dở nếu vai trò đó vào được, còn lại về trang chính */
 export function landingPath(role: Role, next: string | null) {
   const items = [...MAIN_NAV[role], ...(role === "nguoi-dung" ? MORE_NAV.flatMap((g) => g.items) : [])];
-  const allowed = items.map((i) => i.href);
+  const allowed = ["/tai-khoan", ...items.map((i) => i.href)];
   if (role === "nguoi-dung") allowed.push("/gio-hang");
   const medicine = !!next && /^\/tra-cuu\/[a-z0-9-]+$/.test(next);
   return next && (medicine || allowed.includes(next)) ? next : ROLES[role].home;

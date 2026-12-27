@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { CalendarPlus, Trash2 } from "lucide-react";
+import { CalendarPlus, Trash2 } from "@/components/ui/icons";
 import { useState } from "react";
 import { BuyButton } from "@/features/medicines/buy-button";
 import { SafeImage } from "@/components/media/safe-image";
@@ -54,7 +54,7 @@ export function Refill() {
                     <h3 className="text-lg font-semibold">{c.med.name}</h3>
                     <p>
                       Còn đủ{" "}
-                      <strong className={cx(c.days <= 7 && "text-brand-coral-dark")}>{c.days} ngày</strong>,
+                      <strong className={cx(c.days <= 7 && "text-pe-danger")}>{c.days} ngày</strong>,
                       đến {dmy(addDays(DEMO_TODAY, c.days))}
                     </p>
                     <div aria-hidden className="mt-2 flex gap-1">
@@ -63,12 +63,12 @@ export function Refill() {
                           key={i}
                           className={cx(
                             "h-2 flex-1 rounded-full",
-                            i < c.days ? (c.days <= 7 ? "bg-brand-coral" : "bg-brand-teal") : "bg-brand-line",
+                            i < c.days ? (c.days <= 7 ? "bg-pe-danger" : "bg-pe-teal") : "bg-pe-border",
                           )}
                         />
                       ))}
                     </div>
-                    <p className="mt-2 text-brand-muted">
+                    <p className="mt-2 text-pe-muted">
                       {packs > 0
                         ? `Đơn đã duyệt còn mua được ${packs}`
                         : action === "GAP_DUOC_SI"
@@ -84,7 +84,7 @@ export function Refill() {
             })}
           </div>
           <div className="mt-6">
-            <Notice tone="peach" title="Đừng chờ đến viên cuối">
+            <Notice tone="amber" title="Đừng chờ đến viên cuối">
               Một số thuốc không nên ngừng đột ngột. Nếu chưa kịp có đơn mới, hãy gọi bác sĩ kê đơn.
             </Notice>
           </div>
@@ -92,22 +92,22 @@ export function Refill() {
         <div className="grid gap-6">
           <Card>
             <h2 className="text-xl font-semibold">Lịch tái khám</h2>
-            <ul className="mt-2 divide-y divide-brand-line">
+            <ul className="mt-2 divide-y divide-pe-border">
               {appointments.map((a) => {
                 const left = daysFromToday(a.date);
                 return (
                   <li key={a.id} className="py-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-lg font-bold text-brand-teal">{dmy(a.date)}</p>
+                        <p className="text-lg font-bold text-pe-teal">{dmy(a.date)}</p>
                         <p className="font-semibold">{a.place}</p>
-                        <p className="text-brand-muted">
+                        <p className="text-pe-muted">
                           {a.reason}. {left > 0 ? `Còn ${left} ngày.` : left === 0 ? "Hôm nay." : "Đã qua."}
                         </p>
                       </div>
                       <button
                         aria-label={`Xóa lịch khám ngày ${dmy(a.date)}`}
-                        className="grid size-10 place-items-center rounded-field text-brand-muted hover:bg-brand-mist"
+                        className="grid size-10 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
                         onClick={() =>
                           patch((s) => ({ appointments: s.appointments.filter((x) => x.id !== a.id) }))
                         }
@@ -132,7 +132,7 @@ export function Refill() {
                   </li>
                 );
               })}
-              {!appointments.length && <li className="py-4 text-brand-muted">Chưa có lịch nào.</li>}
+              {!appointments.length && <li className="py-4 text-pe-muted">Chưa có lịch nào.</li>}
             </ul>
           </Card>
           <Card id="tai-kham">

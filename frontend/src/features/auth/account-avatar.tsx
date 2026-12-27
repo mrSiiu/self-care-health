@@ -16,7 +16,7 @@ export function AccountAvatar({ a }: { a: Account }) {
   return (
     <span
       aria-hidden
-      className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-peach font-bold text-[#7a2d1c]"
+      className="grid size-12 shrink-0 place-items-center rounded-full bg-pe-amber-soft font-bold text-pe-amber"
     >
       {a.name.split(" ").pop()![0]}
     </span>

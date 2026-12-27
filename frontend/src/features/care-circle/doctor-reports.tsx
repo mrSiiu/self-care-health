@@ -9,7 +9,7 @@ import { useStore } from "@/store";
 import type { SideEffectReport } from "@/types";
 import { cx, dmy } from "@/lib/utils";
 
-const LEVEL = { nhe: ["Nhẹ", "gray"], vua: ["Vừa", "peach"], nang: ["Nặng", "coral"] } as const;
+const LEVEL = { nhe: ["Nhẹ", "gray"], vua: ["Vừa", "amber"], nang: ["Nặng", "danger"] } as const;
 const RANK = { nang: 0, vua: 1, nhe: 2 };
 
 function ReportCard({ r }: { r: SideEffectReport }) {
@@ -21,18 +21,18 @@ function ReportCard({ r }: { r: SideEffectReport }) {
     .flatMap((p) => p.lines)
     .find((l) => l.slug === r.slug);
   return (
-    <Card className={cx(r.level === "nang" && r.status === "moi" && "!border-2 !border-brand-coral")}>
+    <Card className={cx(r.level === "nang" && r.status === "moi" && "!border-2 !border-pe-coral")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{r.patient}</h2>
-          <p className="text-brand-muted">
+          <p className="text-pe-muted">
             {r.id}, {med?.name}, từ {dmy(r.since)}
           </p>
         </div>
         <Badge tone={LEVEL[r.level][1]}>Mức độ: {LEVEL[r.level][0]}</Badge>
       </div>
       <p className="mt-4 text-lg leading-7">{r.symptom}</p>
-      {line && <p className="mt-2 text-brand-muted">Đơn đang ghi: {line.usage}.</p>}
+      {line && <p className="mt-2 text-pe-muted">Đơn đang ghi: {line.usage}.</p>}
       {r.reply ? (
         <div className="mt-4">
           <Notice title="Bạn đã trả lời">{r.reply}</Notice>
@@ -80,7 +80,7 @@ export function DoctorReports() {
           <SafeImage src={images.doctor_avatar} alt="" round className="size-14" sizes="56px" />
           <div>
             <p className="font-semibold">{account?.name}</p>
-            <p className="text-brand-muted">{account?.license}</p>
+            <p className="text-pe-muted">{account?.license}</p>
           </div>
         </div>
       </PageHeader>

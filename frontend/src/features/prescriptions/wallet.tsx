@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { images } from "@/assets/images";
 import { SafeImage } from "@/components/media/safe-image";
-import { ScanLine } from "lucide-react";
+import { ScanLine } from "@/components/ui/icons";
 import { useState } from "react";
 import { BuyButton } from "@/features/medicines/buy-button";
 import { PrescriptionPhoto } from "@/features/prescriptions/prescription-photo";
 import { Card, Empty, Notice, PageHeader, RxStatusBadge } from "@/components/ui";
 import { getMedicine } from "@/mocks";
+import { ApiWallet } from "@/features/prescriptions/api-wallet";
 import { useStore } from "@/store";
 import type { RxStatus } from "@/types";
 import { cx, dmy } from "@/lib/utils";
@@ -21,6 +22,14 @@ const TABS: { id: RxStatus | "tat-ca"; label: string }[] = [
 ];
 
 export function Wallet() {
+  const { authMode, apiToken } = useStore();
+  if (authMode === "api" && apiToken) {
+    return <ApiWallet token={apiToken} />;
+  }
+  return <DemoWallet />;
+}
+
+function DemoWallet() {
   const { prescriptions } = useStore();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("tat-ca");
   const list = prescriptions.filter((p) => p.mine && (tab === "tat-ca" || p.status === tab));
@@ -76,7 +85,7 @@ export function Wallet() {
                   <h2 className="text-xl font-semibold">
                     {p.kind === "phieu-duoc-si" ? "Phiếu dược sĩ" : "Đơn"} {p.id}
                   </h2>
-                  <p className="text-brand-muted">
+                  <p className="text-pe-muted">
                     {p.doctor}, {p.clinic}. {p.kind === "phieu-duoc-si" ? "Lập" : "Kê"} ngày {dmy(p.date)}.
                   </p>
                 </div>
@@ -84,12 +93,12 @@ export function Wallet() {
               </div>
               {p.note && (
                 <div className="mt-4">
-                  <Notice tone={p.status === "can-bo-sung" ? "coral" : "teal"} title="Dược sĩ ghi chú">
+                  <Notice tone={p.status === "can-bo-sung" ? "danger" : "teal"} title="Dược sĩ ghi chú">
                     {p.note}
                   </Notice>
                 </div>
               )}
-              <ul className="mt-4 divide-y divide-brand-line border-t border-brand-line">
+              <ul className="mt-4 divide-y divide-pe-border border-t border-pe-border">
                 {p.lines.map((l, i) => {
                   const med = getMedicine(l.slug);
                   return (
@@ -98,7 +107,7 @@ export function Wallet() {
                         <p className="font-semibold">
                           {l.name} {l.strength}
                         </p>
-                        <p className="text-brand-muted">
+                        <p className="text-pe-muted">
                           {l.usage}. Số lượng {l.qty} {l.unit}.
                         </p>
                       </div>
@@ -106,7 +115,7 @@ export function Wallet() {
                         (med ? (
                           <BuyButton med={med} />
                         ) : (
-                          <span className="text-brand-muted">Chưa có trong danh mục</span>
+                          <span className="text-pe-muted">Chưa có trong danh mục</span>
                         ))}
                     </li>
                   );

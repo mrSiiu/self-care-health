@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { Check, Plus, Trash2, Undo2 } from "lucide-react";
+import { Check, Plus, Trash2, Undo2 } from "@/components/ui/icons";
 import { useState } from "react";
 import { Badge, Banner, Card, Empty, Field, Notice, Toggle } from "@/components/ui";
 import { CITIES, getMedicine } from "@/mocks";
@@ -61,21 +61,21 @@ export function Reminders() {
               </Empty>
             </div>
           )}
-          <ul className="mt-2 divide-y divide-brand-line">
+          <ul className="mt-2 divide-y divide-pe-border">
             {list.map((r) => {
               const name = getMedicine(r.slug)?.name ?? "Thuốc";
               const vn = now && timezone !== VN ? convertTime(r.time, timezone, VN, now) : null;
               return (
-                <li key={r.id} className={cx("py-5", !r.on && "text-brand-muted")}>
+                <li key={r.id} className={cx("py-5", !r.on && "text-pe-muted")}>
                   <div className="flex flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap">
                     <div className="w-24 shrink-0">
                       <p
-                        className={cx("text-3xl leading-9 font-bold tabular-nums", r.on && "text-brand-teal")}
+                        className={cx("text-3xl leading-9 font-bold tabular-nums", r.on && "text-pe-teal")}
                       >
                         {r.time}
                       </p>
                       {vn && (
-                        <p className="text-sm text-brand-muted">
+                        <p className="text-sm text-pe-muted">
                           Việt Nam {vn.time}
                           {vn.dayShift !== 0 && `, ${dayShiftLabel(vn.dayShift)}`}
                         </p>
@@ -128,7 +128,7 @@ export function Reminders() {
                       />
                       <button
                         aria-label={`Xóa giờ nhắc ${name} lúc ${r.time}`}
-                        className="grid size-10 place-items-center rounded-field text-brand-muted hover:bg-brand-mist"
+                        className="grid size-10 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
                         onClick={() =>
                           patch((s) => ({ reminders: s.reminders.filter((x) => x.id !== r.id) }))
                         }
@@ -141,7 +141,7 @@ export function Reminders() {
               );
             })}
           </ul>
-          <Notice tone="peach" title="Lỡ quên một lần?">
+          <Notice tone="amber" title="Lỡ quên một lần?">
             Không tự uống gấp đôi để bù. Xem hướng dẫn trên đơn hoặc hỏi dược sĩ.
           </Notice>
         </Card>
@@ -162,7 +162,7 @@ export function Reminders() {
                 ))}
               </select>
             </Field>
-            <p className="mt-3 text-brand-muted">
+            <p className="mt-3 text-pe-muted">
               Đổi nơi ở không tự dời giờ uống. Hỏi bác sĩ hoặc dược sĩ trước khi chuyển lịch sang múi giờ mới.
             </p>
           </Card>

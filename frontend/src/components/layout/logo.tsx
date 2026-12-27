@@ -1,26 +1,40 @@
+import Image from "next/image";
 import Link from "next/link";
+import { images } from "@/assets/images";
+import { cx } from "@/lib/utils";
 
 export function Logo({ light, note }: { light?: boolean; note?: string }) {
   return (
-    <Link href="/" className="flex items-center gap-3">
-      <span
-        className={`grid size-10 shrink-0 place-items-center rounded-field ${light ? "bg-white text-brand-teal" : "bg-brand-teal text-white"}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-6"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          aria-hidden
+    <Link href="/" className="inline-flex shrink-0 items-center gap-2.5">
+      <Image
+        src={images.brand_logo}
+        alt=""
+        width={40}
+        height={40}
+        priority
+        className={cx(
+          "size-10 shrink-0 rounded-xl object-cover shadow-card",
+          light && "ring-2 ring-white/85",
+        )}
+      />
+      <span className="leading-none whitespace-nowrap">
+        <span
+          className={cx(
+            "block text-[11px] leading-tight font-medium italic",
+            light ? "text-white/80" : "text-pe-teal",
+          )}
         >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </span>
-      <span className="whitespace-nowrap">
-        <span className="block text-lg leading-tight font-bold">Trạm Thuốc Xa Nhà</span>
-        {note && <span className="block text-sm leading-5 text-[#7a2d1c] xl:hidden">{note}</span>}
+          Chăm sóc xa nhà
+        </span>
+        <span
+          className={cx(
+            "block text-[17px] leading-tight font-bold tracking-tight",
+            light ? "text-white" : "text-pe-teal",
+          )}
+        >
+          Trạm Thuốc Xa Nhà
+        </span>
+        {note && <span className="block text-[11px] leading-4 text-pe-amber xl:hidden">{note}</span>}
       </span>
     </Link>
   );

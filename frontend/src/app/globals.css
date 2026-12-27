@@ -1,30 +1,44 @@
 @import "tailwindcss";
-@import "@fontsource/be-vietnam-pro/400.css";
-@import "@fontsource/be-vietnam-pro/500.css";
-@import "@fontsource/be-vietnam-pro/600.css";
-@import "@fontsource/be-vietnam-pro/700.css";
 
 @theme {
-  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  /* PharmEasy (pharmeasy.in) Design System Tokens */
+  --font-sans:
+    "Inter", "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  --color-brand-teal: #0f4c4a;
-  --color-brand-teal-dark: #0a3635;
-  --color-brand-peach: #ffe3d3;
-  --color-brand-peach-light: #fff3ec;
-  --color-brand-coral: #e8573f;
-  --color-brand-coral-dark: #c93e28;
-  --color-brand-ink: #17302f;
-  --color-brand-muted: #4c6362;
-  --color-brand-line: #dce5e4;
-  --color-brand-mist: #e7f0ef;
-  --color-brand-surface: #f8fafc;
+  /* Primary Clinical Teal */
+  --color-pe-teal: #10847e;
+  --color-pe-teal-dark: #0b6661;
+  --color-pe-teal-deep: #084d49;
+  --color-pe-teal-soft: #e6f4f3;
+  --color-pe-tint: #eef4ff;
 
-  --radius-card: 16px;
-  --radius-field: 10px;
-  --shadow-soft: 0 10px 30px -10px rgba(23, 48, 47, 0.1);
+  /* Neutrals & Surfaces */
+  --color-pe-surface: #f4f7f6;
+  --color-pe-ink: #30363c;
+  --color-pe-body: #4f585e;
+  --color-pe-muted: #6e7b85;
+  --color-pe-subtle: #8897a2;
+  --color-pe-border: #dfe3e6;
+  --color-pe-border-strong: #c5cdd3;
+
+  /* Accents & Semantic States */
+  --color-pe-coral: #f47779;
+  --color-pe-danger: #d9383a;
+  --color-pe-danger-soft: #fdecec;
+  --color-pe-amber: #b45309;
+  --color-pe-amber-accent: #f7941d;
+  --color-pe-amber-soft: #fff4e5;
+  --color-pe-success: #16866d;
+  --color-pe-success-soft: #e7f6f1;
+
+  /* Geometry & Elevation */
+  --radius-card: 12px;
+  --radius-field: 8px;
+  --shadow-card: 0 2px 8px rgba(48, 54, 60, 0.06);
+  --shadow-elevated: 0 8px 24px rgba(48, 54, 60, 0.12);
 
   --text-base: 1rem;
-  --text-base--line-height: 26px;
+  --text-base--line-height: 24px;
 }
 
 @layer base {
@@ -33,11 +47,12 @@
     scroll-padding-top: 96px;
   }
   body {
-    @apply bg-white font-sans text-base text-brand-ink antialiased;
+    @apply bg-white font-sans text-base text-pe-body antialiased;
   }
   h1,
   h2,
   h3 {
+    @apply text-pe-ink;
     text-wrap: balance;
   }
   button:not(:disabled),
@@ -50,7 +65,7 @@
     min-width: 0;
   }
   :focus-visible {
-    outline: 3px solid var(--color-brand-coral);
+    outline: 2px solid var(--color-pe-teal);
     outline-offset: 2px;
   }
 }
@@ -60,22 +75,56 @@
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-field px-5 py-2 text-center font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-brand-coral-dark text-white hover:bg-[#a93220];
+    @apply bg-pe-teal text-white hover:bg-pe-teal-dark;
   }
   .btn-teal {
-    @apply bg-brand-teal text-white hover:bg-brand-teal-dark;
+    @apply bg-pe-teal text-white hover:bg-pe-teal-dark;
   }
   .btn-outline {
-    @apply border border-brand-teal bg-white text-brand-teal hover:bg-brand-mist;
+    @apply border border-pe-teal bg-white text-pe-teal hover:bg-pe-teal-soft;
   }
   .btn-quiet {
-    @apply px-3 text-brand-teal hover:bg-brand-mist;
+    @apply px-3 text-pe-teal hover:bg-pe-teal-soft;
   }
   .field {
-    @apply min-h-11 w-full rounded-field border border-[#8ba09e] bg-white px-3 py-2 text-base text-brand-ink placeholder:text-[#647a78];
+    @apply min-h-11 w-full rounded-field border border-pe-border-strong bg-white px-3 py-2 text-base text-pe-ink placeholder:text-pe-subtle focus:border-pe-teal;
   }
   .link {
-    @apply font-semibold text-brand-teal underline decoration-brand-teal/40 underline-offset-4 hover:decoration-brand-teal;
+    @apply font-semibold text-pe-teal underline decoration-pe-teal/40 underline-offset-4 hover:decoration-pe-teal;
+  }
+  /* Flaticon UIcons Solid Rounded alignment & sizing synced with Tailwind size-* utilities */
+  .ui-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    font-style: normal;
+    line-height: 1;
+  }
+  .ui-icon::before {
+    display: block;
+    line-height: 1;
+  }
+  .ui-icon.size-3 {
+    font-size: 0.75rem;
+  }
+  .ui-icon.size-3\.5 {
+    font-size: 0.875rem;
+  }
+  .ui-icon.size-4 {
+    font-size: 1rem;
+  }
+  .ui-icon.size-4\.5 {
+    font-size: 1.125rem;
+  }
+  .ui-icon.size-5 {
+    font-size: 1.25rem;
+  }
+  .ui-icon.size-6 {
+    font-size: 1.5rem;
+  }
+  .ui-icon.size-8 {
+    font-size: 2rem;
   }
 }
 

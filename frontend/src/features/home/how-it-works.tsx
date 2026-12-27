@@ -1,5 +1,4 @@
 import { images } from "@/assets/images";
-import { CurvedDivider } from "@/components/media/curved-divider";
 import { SafeImage } from "@/components/media/safe-image";
 import { cx } from "@/lib/utils";
 import { container } from "./container";
@@ -33,37 +32,39 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section className="relative bg-white pt-16 pb-28 sm:pt-20 sm:pb-40">
+    <section className="border-y border-pe-border bg-white py-14 sm:py-20">
       <div className={container}>
-        <h2 className="max-w-2xl text-3xl leading-tight font-bold sm:text-[2.5rem]">
+        <h2 className="max-w-2xl text-2xl leading-tight font-bold text-pe-ink sm:text-4xl">
           Từ tờ đơn trên bàn đến viên thuốc đúng giờ
         </h2>
-        <ol className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
-            <li key={s.title} className={cx(i % 2 === 1 && "lg:mt-12")}>
+            <li
+              key={s.title}
+              className={cx("rounded-card border border-pe-border bg-white p-4 shadow-card")}
+            >
               <SafeImage
                 src={s.img}
                 alt={s.alt}
-                className="aspect-[4/3] shadow-soft lg:aspect-[4/5]"
+                className="aspect-[4/3] rounded-field"
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               />
-              <div className="mt-5 flex gap-4">
+              <div className="mt-4 flex gap-3">
                 <span
                   aria-hidden
-                  className="text-4xl leading-none font-bold text-brand-coral-dark tabular-nums"
+                  className="grid size-8 shrink-0 place-items-center rounded-field bg-pe-teal-soft text-base font-bold text-pe-teal tabular-nums"
                 >
                   {i + 1}
                 </span>
                 <div>
-                  <h3 className="text-xl font-semibold">{s.title}</h3>
-                  <p className="mt-2 text-brand-muted">{s.text}</p>
+                  <h3 className="text-lg font-semibold text-pe-ink">{s.title}</h3>
+                  <p className="mt-1.5 text-sm leading-6 text-pe-muted">{s.text}</p>
                 </div>
               </div>
             </li>
           ))}
         </ol>
       </div>
-      <CurvedDivider flip className="text-brand-peach" />
     </section>
   );
 }

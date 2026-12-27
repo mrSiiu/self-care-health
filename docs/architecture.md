@@ -16,8 +16,8 @@ flowchart LR
 | Phần | Trách nhiệm | Hiện trạng |
 | --- | --- | --- |
 | Frontend | Danh mục, chi tiết, giỏ, gửi đơn thuốc, theo dõi đơn, hộp thoại hỏi đáp | Giao diện nhà thuốc dùng dữ liệu mẫu |
-| Backend | Xác thực, phân quyền, danh mục, tồn kho, đơn thuốc, checkout, phiên chat, chuyển dược sĩ | Health check và migration; API nghiệp vụ cần triển khai |
-| AI | Xử lý đầu vào giới hạn, hỏi theo kịch bản, tóm tắt | Health check; hợp đồng hỏi đáp dự kiến |
+| Backend | Xác thực, phân quyền, danh mục, tồn kho, đơn thuốc, checkout, phiên chat, chuyển dược sĩ | [API backend](backend-api.md) đã triển khai các luồng cốt lõi |
+| AI | Xử lý đầu vào giới hạn, hỏi theo kịch bản, tóm tắt | FastAPI hỏi đáp theo kịch bản, không gọi LLM bên ngoài |
 | Infra | Mạng, cấu hình môi trường, volume, CI | Compose cho phát triển và demo |
 
 ## Mua hàng
@@ -46,7 +46,9 @@ flowchart TD
 
 Phiên ghi trạng thái `OPEN`, `HANDOFF_REQUESTED` hoặc `CLOSED`. Kết quả của một lượt hỏi là `ASK`, `INFO`, `HANDOFF` hoặc `URGENT_GUIDANCE`. Backend kiểm tra kết quả trước khi hiển thị. AI không gọi checkout, tra đơn theo định danh hoặc thay đổi hồ sơ. Khách chỉ chuyển phần tóm tắt cho dược sĩ sau khi xem nội dung và chọn chia sẻ.
 
-## API dự kiến
+## Hợp đồng API ở bước thiết kế
+
+Đường dẫn để tích hợp hiện tại nằm trong [API backend đang có](backend-api.md). Bảng dưới giữ cách phân chia trách nhiệm ở bước thiết kế.
 
 | Phương thức | Đường dẫn | Trách nhiệm chính |
 | --- | --- | --- |

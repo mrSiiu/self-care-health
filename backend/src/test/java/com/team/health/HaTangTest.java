@@ -14,12 +14,12 @@ class HaTangTest extends CoSoDuLieuTest {
   @Autowired TestRestTemplate http;
 
   @Test
-  @DisplayName("V1 đến V5 chạy thành công trên PostgreSQL 16 trống và tạo đúng 29 bảng")
-  void du29Bang() {
+  @DisplayName("V1 đến V6 chạy thành công trên PostgreSQL 16 trống và tạo đúng 30 bảng")
+  void du30Bang() {
     assertThat(db.queryForObject("SHOW server_version", String.class)).startsWith("16");
     assertThat(db.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-        .startsWith("1", "2", "3", "4", "5");
+        .containsExactly("1", "2", "3", "4", "5", "6");
     List<String> bang = db.queryForList(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'",
         String.class);
@@ -32,8 +32,8 @@ class HaTangTest extends CoSoDuLieuTest {
         "refresh_token", "di_ung_hoat_chat", "tu_thuoc", "xuat_lo", "thong_bao",
         // V3
         "token_tai_khoan", "chung_chi_hanh_nghe", "tu_van", "tin_nhan_tu_van", "nguoi_than",
-        "phan_anh_thuoc", "loi_dan", "the_khan_cap", "mo_hinh_ai", "cau_hinh")
-        .hasSize(29);
+        "phan_anh_thuoc", "loi_dan", "the_khan_cap", "mo_hinh_ai", "cau_hinh", "phien_hoi_dap")
+        .hasSize(30);
   }
 
   @Test

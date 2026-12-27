@@ -18,10 +18,10 @@ export default function ErrorPage({
   return (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
       <h1 className="text-3xl font-bold">Trang này chưa mở được</h1>
-      <p className="mt-3 text-brand-muted">
+      <p className="mt-3 text-pe-muted">
         Dữ liệu bạn đã lưu vẫn còn. Hãy thử mở lại, hoặc tải lại trang nếu vẫn lỗi.
       </p>
-      {error.digest && <p className="mt-2 text-sm text-brand-muted">Mã lỗi: {error.digest}</p>}
+      {error.digest && <p className="mt-2 text-sm text-pe-muted">Mã lỗi: {error.digest}</p>}
       <button className="btn btn-teal mt-6" onClick={reset}>
         Thử mở lại
       </button>

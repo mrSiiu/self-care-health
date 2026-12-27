@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { Pause, Play, Plus, Trash2 } from "lucide-react";
+import { Pause, Play, Plus, Trash2 } from "@/components/ui/icons";
 import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Banner, Card, Empty, Field, Notice } from "@/components/ui";
@@ -51,7 +51,7 @@ export function Cabinet() {
     return (
       <section>
         <h2 className="mb-4 text-2xl font-semibold">
-          {title} <span className="font-normal text-brand-muted">({list.length})</span>
+          {title} <span className="font-normal text-pe-muted">({list.length})</span>
         </h2>
         {!list.length && <Empty title="Chưa có thuốc ở mục này" />}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -66,7 +66,7 @@ export function Cabinet() {
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-lg font-semibold">{med.name}</h3>
                     <button
-                      className="-mt-1 grid size-10 shrink-0 place-items-center rounded-field text-brand-muted hover:bg-brand-mist"
+                      className="-mt-1 grid size-10 shrink-0 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
                       aria-label={`Bỏ ${med.name} khỏi tủ`}
                       onClick={() => {
                         patch((s) => ({ cabinet: s.cabinet.filter((x) => x.id !== c.id) }));
@@ -76,7 +76,7 @@ export function Cabinet() {
                       <Trash2 aria-hidden className="size-5" />
                     </button>
                   </div>
-                  <p className="text-brand-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
+                  <p className="text-pe-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
                   <p>
                     Còn {c.left} {med.unit}
                     {c.perDay > 0 && c.status === "dang-dung"
@@ -85,13 +85,13 @@ export function Cabinet() {
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {exp < 0 ? (
-                      <Badge tone="coral">Đã hết hạn {dmy(c.expiry)}</Badge>
+                      <Badge tone="danger">Đã hết hạn {dmy(c.expiry)}</Badge>
                     ) : exp <= 30 ? (
-                      <Badge tone="peach">Hết hạn sau {exp} ngày</Badge>
+                      <Badge tone="amber">Hết hạn sau {exp} ngày</Badge>
                     ) : (
                       <Badge>Hạn dùng {dmy(c.expiry)}</Badge>
                     )}
-                    {allergy.length > 0 && <Badge tone="coral">Bạn dị ứng {allergy.join(", ")}</Badge>}
+                    {allergy.length > 0 && <Badge tone="danger">Bạn dị ứng {allergy.join(", ")}</Badge>}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1">
                     <button
@@ -199,12 +199,12 @@ export function Cabinet() {
             </div>
             <div className="mt-4 grid gap-3">
               {formDup.map((d) => (
-                <Notice key={d.ingredient} tone="coral" title={`Trùng hoạt chất ${d.ingredient}`}>
+                <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
                   {d.names.join(" và ")} cùng chứa chất này. Hỏi dược sĩ trước khi dùng cả hai.
                 </Notice>
               ))}
               {formAllergy.length > 0 && (
-                <Notice tone="coral" title={`Hồ sơ của bạn ghi dị ứng ${formAllergy.join(", ")}`}>
+                <Notice tone="danger" title={`Hồ sơ của bạn ghi dị ứng ${formAllergy.join(", ")}`}>
                   Chưa dùng thuốc này khi chưa hỏi bác sĩ.
                 </Notice>
               )}
@@ -224,7 +224,7 @@ export function Cabinet() {
       {dup.length > 0 && (
         <div className="mb-8 grid gap-3">
           {dup.map((d) => (
-            <Notice key={d.ingredient} tone="coral" title={`Trùng hoạt chất ${d.ingredient}`}>
+            <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
               {d.names.join(" và ")} đang dùng cùng lúc. Uống cả hai có thể quá liều, hãy hỏi dược sĩ trước.
             </Notice>
           ))}

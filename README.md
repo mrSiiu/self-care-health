@@ -8,9 +8,9 @@ Xem [kiến trúc và lộ trình](docs/architecture.md), [thiết kế nghiệp
 
 ## Hiện có gì
 
-- Sáu dịch vụ chạy bằng Docker Compose, CSDL 29 bảng với các luật chặn ở tầng dữ liệu.
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 30 bảng với các luật chặn ở tầng dữ liệu.
 - Giao diện web chạy với **dữ liệu mẫu trong trình duyệt**, chưa nối backend.
-- Backend và `ai` mới có địa chỉ kiểm tra sức khỏe, chưa có nghiệp vụ.
+- Backend có API danh mục, tài khoản, đơn thuốc, đặt thuốc và hỏi đáp chuyển tiếp. Xem [tài liệu API](docs/backend-api.md).
 
 | Dịch vụ | Công nghệ | Mở ra ngoài |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Các cổng chỉ mở trên máy này: PostgreSQL 5434, MinIO 9000 và 9001, Ma
 
 ## Kiểm tra CSDL
 
-Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 29:
+Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 30:
 
 ```bash
 docker compose --env-file .env -f infra/compose.yml exec postgres psql -U tram_thuoc -d tram_thuoc -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'"
@@ -67,7 +67,7 @@ Xem danh sách bảng (nếu đã đổi `POSTGRES_USER`, `POSTGRES_DB` thì s�
 docker compose --env-file .env -f infra/compose.yml exec postgres psql -U tram_thuoc -d tram_thuoc -c "\dt"
 ```
 
-Flyway tự chạy các tệp trong [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration/) khi backend khởi động. Không sửa V1 đến V5; thay đổi mới bắt đầu từ V6.
+Flyway tự chạy các tệp trong [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration/) khi backend khởi động. Giữ nguyên các migration đã phát hành.
 
 ## Test
 
@@ -97,4 +97,4 @@ npm test
 | [docs/](docs/) | Kiến trúc, luồng, API dự kiến và tài liệu nghiệp vụ |
 | [archive/ddxplus/](archive/ddxplus/) | Mã dự đoán bệnh của đề tài cũ, ngoài build và CI |
 
-[GitHub Actions](.github/workflows/ci.yml) kiểm tra frontend, backend, AI và cấu hình Compose khi mở PR vào main. Chatbot và backend bán hàng đang ở giai đoạn thiết kế. Dịch vụ AI mới có API kiểm tra trạng thái.
+[GitHub Actions](.github/workflows/ci.yml) kiểm tra frontend, backend, AI và cấu hình Compose khi mở PR vào main. Frontend vẫn chạy dữ liệu mẫu. Dịch vụ AI dùng kịch bản hỏi đáp nội bộ.

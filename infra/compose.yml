@@ -63,6 +63,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tram_thuoc}
       DB_USER: ${POSTGRES_USER:-tram_thuoc}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PRESCRIPTION_STORAGE_URL: http://minio:9000
+      PRESCRIPTION_STORAGE_USER: ${MINIO_ROOT_USER:-tram_thuoc}
+      PRESCRIPTION_STORAGE_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      PRESCRIPTION_STORAGE_BUCKET: ${MINIO_BUCKET:-don-thuoc}
+      INTAKE_URL: http://ai:8000
     # Không chờ ai: AI tắt thì web vẫn phải chạy
     depends_on:
       postgres:

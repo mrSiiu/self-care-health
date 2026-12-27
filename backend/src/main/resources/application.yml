@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: tram-thuoc-xa-nha
   datasource:
@@ -10,7 +14,7 @@ spring:
 server:
   shutdown: graceful
 
-# Chỉ mở GET /api/v1/health, trả {"status":"UP"} khi kết nối được CSDL
+# Chỉ mở health trong các endpoint Actuator.
 management:
   endpoints:
     web:

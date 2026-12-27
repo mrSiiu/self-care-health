@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { UserPlus, X } from "lucide-react";
+import { UserPlus, X } from "@/components/ui/icons";
 import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { UserAvatar } from "@/features/profile/user-avatar";
@@ -54,14 +54,14 @@ export function Followers() {
                 ) : (
                   <span
                     aria-hidden
-                    className="grid size-16 shrink-0 place-items-center rounded-full bg-brand-peach text-xl font-bold text-[#7a2d1c]"
+                    className="grid size-16 shrink-0 place-items-center rounded-full bg-pe-amber-soft text-xl font-bold text-pe-amber"
                   >
                     {f.name.trim().split(/\s+/).pop()![0].toUpperCase()}
                   </span>
                 )}
                 <div className="min-w-0 flex-1 basis-40">
                   <h2 className="text-lg font-semibold">{f.name}</h2>
-                  <p className="text-brand-muted">{f.relation}</p>
+                  <p className="text-pe-muted">{f.relation}</p>
                 </div>
                 <button
                   className="btn btn-quiet"
@@ -73,7 +73,7 @@ export function Followers() {
                   <X aria-hidden className="size-5" /> Ngừng chia sẻ
                 </button>
               </div>
-              <ul className="mt-4 divide-y divide-brand-line border-t border-brand-line">
+              <ul className="mt-4 divide-y divide-pe-border border-t border-pe-border">
                 {SHARES.map(([k, label]) => (
                   <li key={k} className="flex items-center justify-between gap-4 py-3">
                     {label}
@@ -96,7 +96,7 @@ export function Followers() {
           <Card>
             <h2 className="text-xl font-semibold">Thêm người thân</h2>
             {family >= MAX ? (
-              <p className="mt-2 text-brand-muted">
+              <p className="mt-2 text-pe-muted">
                 Bạn đã có đủ {MAX} người thân. Ngừng chia sẻ với một người để thêm người khác.
               </p>
             ) : (
@@ -152,7 +152,7 @@ export function Followers() {
               <UserAvatar alt="Ảnh đại diện của bạn" className="size-14" />
               <div>
                 <p className="font-semibold">{PROFILE.name}</p>
-                <p className="text-brand-muted">Đang chia sẻ với {followers.length} người</p>
+                <p className="text-pe-muted">Đang chia sẻ với {followers.length} người</p>
               </div>
             </div>
           </Card>
@@ -228,7 +228,7 @@ export function Followers() {
                 </Field>
               </div>
               {form.level === "nang" && (
-                <Notice tone="coral" title="Gọi 115 hoặc đến cơ sở y tế gần nhất">
+                <Notice tone="danger" title="Gọi 115 hoặc đến cơ sở y tế gần nhất">
                   Khó thở, sưng mặt, phát ban toàn thân hoặc ngất cần xử lý ngay, không chờ bác sĩ trả lời ở
                   đây.
                 </Notice>
@@ -241,13 +241,13 @@ export function Followers() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{getMedicine(r.slug)?.name}</p>
                 {r.status === "moi" ? (
-                  <Badge tone="peach">Chờ bác sĩ</Badge>
+                  <Badge tone="amber">Chờ bác sĩ</Badge>
                 ) : (
                   <Badge tone="teal">Đã trả lời</Badge>
                 )}
               </div>
               <p className="mt-1">{r.symptom}</p>
-              <p className="text-brand-muted">Từ {dmy(r.since)}</p>
+              <p className="text-pe-muted">Từ {dmy(r.since)}</p>
               {r.reply && (
                 <div className="mt-3">
                   <Notice title="Bác sĩ trả lời">{r.reply}</Notice>

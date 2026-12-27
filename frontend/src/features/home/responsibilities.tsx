@@ -1,4 +1,4 @@
-import { ScanLine } from "lucide-react";
+import { ScanLine } from "@/components/ui/icons";
 import Link from "next/link";
 import { container } from "./container";
 
@@ -11,40 +11,40 @@ const DUTIES = [
 
 export function Responsibilities() {
   return (
-    <section className="bg-white pt-14 pb-20 sm:pt-20 sm:pb-28">
+    <section className="bg-white py-14 sm:py-20">
       <div className={container}>
-        <h2 className="max-w-2xl text-3xl leading-tight font-bold sm:text-[2.5rem]">
+        <h2 className="max-w-2xl text-2xl leading-tight font-bold text-pe-ink sm:text-4xl">
           Phần mềm đọc chữ, người có chuyên môn quyết định
         </h2>
-        <div className="mt-10 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-lg">
+        <div className="mt-8 overflow-x-auto rounded-card border border-pe-border bg-white shadow-card">
+          <table className="w-full min-w-[640px] text-left">
             <thead>
-              <tr className="border-b-2 border-brand-teal">
-                <th scope="col" className="py-3 pr-4 font-semibold">
+              <tr className="border-b border-pe-border bg-pe-surface">
+                <th scope="col" className="px-5 py-3.5 font-semibold text-pe-ink">
                   Việc
                 </th>
-                <th scope="col" className="py-3 pr-4 font-semibold">
+                <th scope="col" className="px-5 py-3.5 font-semibold text-pe-ink">
                   Ai làm
                 </th>
-                <th scope="col" className="py-3 font-semibold">
+                <th scope="col" className="px-5 py-3.5 font-semibold text-pe-ink">
                   Giới hạn
                 </th>
               </tr>
             </thead>
             <tbody>
               {DUTIES.map(([a, b, c]) => (
-                <tr key={a} className="border-b border-brand-line align-top">
-                  <th scope="row" className="py-4 pr-4 font-medium">
+                <tr key={a} className="border-b border-pe-border last:border-b-0 align-top">
+                  <th scope="row" className="px-5 py-4 font-medium text-pe-ink">
                     {a}
                   </th>
-                  <td className="py-4 pr-4 font-bold text-brand-teal">{b}</td>
-                  <td className="py-4 text-brand-muted">{c}</td>
+                  <td className="px-5 py-4 font-bold text-pe-teal">{b}</td>
+                  <td className="px-5 py-4 text-pe-muted">{c}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <Link href="/gui-don" className="btn btn-primary mt-10">
+        <Link href="/gui-don" className="btn btn-primary mt-8">
           <ScanLine aria-hidden className="size-5" /> Gửi đơn thuốc
         </Link>
       </div>

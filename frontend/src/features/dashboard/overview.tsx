@@ -2,7 +2,7 @@
 
 import { images } from "@/assets/images";
 import Link from "next/link";
-import { Bell, Check, ScanLine } from "lucide-react";
+import { Bell, Check, ScanLine } from "@/components/ui/icons";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Card, Notice, PageHeader, RxStatusBadge } from "@/components/ui";
 import { DEMO_TODAY, PROFILE, getMedicine } from "@/mocks";
@@ -37,13 +37,13 @@ export function Overview() {
               Sửa lịch nhắc
             </Link>
           </div>
-          <ul className="mt-4 divide-y divide-brand-line">
+          <ul className="mt-4 divide-y divide-pe-border">
             {today.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4">
-                <span className="w-16 text-2xl font-bold text-brand-teal tabular-nums">{r.time}</span>
+                <span className="w-16 text-2xl font-bold text-pe-teal tabular-nums">{r.time}</span>
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="font-semibold">{getMedicine(r.slug)?.name}</p>
-                  <p className="text-brand-muted">{r.usage}</p>
+                  <p className="text-pe-muted">{r.usage}</p>
                 </div>
                 {r.today === "da-uong" ? (
                   <Badge tone="teal" icon={Check}>
@@ -65,7 +65,7 @@ export function Overview() {
                 )}
               </li>
             ))}
-            {!today.length && <li className="py-6 text-brand-muted">Chưa có lịch nhắc nào đang bật.</li>}
+            {!today.length && <li className="py-6 text-pe-muted">Chưa có lịch nhắc nào đang bật.</li>}
           </ul>
         </Card>
 
@@ -83,7 +83,7 @@ export function Overview() {
                 />
                 <div>
                   <p className="font-semibold">Đơn {pending.id}</p>
-                  <p className="text-brand-muted">DS. Hoàng Mai Chi phụ trách</p>
+                  <p className="text-pe-muted">DS. Hoàng Mai Chi phụ trách</p>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -92,10 +92,10 @@ export function Overview() {
                   Xem đơn
                 </Link>
               </div>
-              {pending.note && <p className="mt-3 text-brand-muted">{pending.note}</p>}
+              {pending.note && <p className="mt-3 text-pe-muted">{pending.note}</p>}
             </Card>
           )}
-          <div className="overflow-hidden rounded-card border border-brand-line/70 bg-white shadow-soft">
+          <div className="overflow-hidden rounded-card border border-pe-border/70 bg-white shadow-card">
             <SafeImage
               src={images.cabinet_organizer}
               alt="Hộp chia thuốc theo ngày trong tuần"
@@ -105,7 +105,7 @@ export function Overview() {
             />
             <div className="p-5 sm:p-6">
               <h2 className="text-xl font-semibold">Tủ thuốc</h2>
-              <p className="mt-1 text-brand-muted">
+              <p className="mt-1 text-pe-muted">
                 {cabinet.length} loại, {cabinet.filter((c) => c.status === "dang-dung").length} loại đang dùng
               </p>
               <Link href="/tu-thuoc" className="link mt-3 inline-block">
@@ -120,7 +120,7 @@ export function Overview() {
         {low.map((c) => (
           <Notice
             key={c.id}
-            tone="peach"
+            tone="amber"
             title={`${getMedicine(c.slug)?.name} còn đủ ${Math.floor(c.left / c.perDay)} ngày`}
           >
             <Link href="/sap-het" className="link">
@@ -129,7 +129,7 @@ export function Overview() {
           </Notice>
         ))}
         {dup.map((d) => (
-          <Notice key={d.ingredient} tone="coral" title={`Trùng hoạt chất ${d.ingredient}`}>
+          <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
             {d.names.join(" và ")}. Hỏi dược sĩ trước khi uống cả hai.
           </Notice>
         ))}

@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { AssistantWidget } from "@/features/assistant/assistant-widget";
+import { AuthDrawer } from "@/features/auth/auth-drawer";
+import { CartDrawer } from "@/features/orders/cart-drawer";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { StoreProvider } from "@/store";
+import "@flaticon/flaticon-uicons/css/solid/rounded.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +14,7 @@ export const metadata: Metadata = {
     "Gửi đơn thuốc cho dược sĩ duyệt, nhắc giờ uống và quản lý tủ thuốc cho sinh viên, du học sinh, người đi làm xa nhà.",
 };
 
-export const viewport: Viewport = { themeColor: "#0F4C4A" };
+export const viewport: Viewport = { themeColor: "#10847E" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -28,6 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <SiteFooter />
+          <AssistantWidget />
+          <AuthDrawer />
+          <CartDrawer />
         </StoreProvider>
       </body>
     </html>

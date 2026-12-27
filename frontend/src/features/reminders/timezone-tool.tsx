@@ -19,7 +19,7 @@ export function TimezoneTool() {
   const city = CITIES.find((c) => c.tz === tz)!.label;
 
   return (
-    <div className="rounded-card bg-white p-6 text-brand-ink shadow-soft sm:p-8">
+    <div className="rounded-card bg-white p-6 text-pe-ink shadow-card sm:p-8">
       <div className="grid gap-4 sm:grid-cols-2">
         <label>
           <span className="mb-1.5 block font-medium">Bạn đang ở</span>
@@ -36,22 +36,22 @@ export function TimezoneTool() {
           <input type="time" className="field" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
-      <dl className="mt-6 grid grid-cols-2 divide-x divide-brand-line">
+      <dl className="mt-6 grid grid-cols-2 divide-x divide-pe-border">
         <div className="pr-4">
-          <dt className="text-brand-muted">Điện thoại bạn nhắc lúc</dt>
-          <dd className="mt-1 text-4xl font-bold text-brand-teal tabular-nums sm:text-5xl">
+          <dt className="text-pe-muted">Điện thoại bạn nhắc lúc</dt>
+          <dd className="mt-1 text-4xl font-bold text-pe-teal tabular-nums sm:text-5xl">
             {time || "--:--"}
           </dd>
-          <dd className="mt-2 text-brand-muted">
+          <dd className="mt-2 text-pe-muted">
             {city} bây giờ là {clock(tz)}
           </dd>
         </div>
         <div className="pl-4 sm:pl-6">
-          <dt className="text-brand-muted">Ở nhà khi đó là</dt>
-          <dd className="mt-1 text-4xl font-bold text-brand-coral-dark tabular-nums sm:text-5xl">
+          <dt className="text-pe-muted">Ở nhà khi đó là</dt>
+          <dd className="mt-1 text-4xl font-bold text-pe-danger tabular-nums sm:text-5xl">
             {vn?.time ?? "--:--"}
           </dd>
-          <dd className="mt-2 text-brand-muted">
+          <dd className="mt-2 text-pe-muted">
             {vn ? `Giờ Việt Nam, ${dayShiftLabel(vn.dayShift)}` : "Giờ Việt Nam"}
           </dd>
         </div>
