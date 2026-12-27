@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+
+  --color-brand-teal: #0f4c4a;
+  --color-brand-teal-dark: #0a3635;
+  --color-brand-peach: #ffe3d3;
+  --color-brand-peach-light: #fff3ec;
+  --color-brand-coral: #e8573f;
+  --color-brand-coral-dark: #c93e28;
+  --color-brand-ink: #17302f;
+  --color-brand-muted: #4c6362;
+  --color-brand-line: #dce5e4;
+  --color-brand-mist: #e7f0ef;
+  --color-brand-surface: #f8fafc;
+
+  --radius-card: 16px;
+  --radius-field: 10px;
+  --shadow-soft: 0 10px 30px -10px rgba(23, 48, 47, 0.1);
+
+  --text-base: 1rem;
+  --text-base--line-height: 26px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 96px;
+  }
+  body {
+    @apply bg-white font-sans text-base text-brand-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  /* Bảng rộng cuộn trong thẻ, không đẩy tràn cả trang */
+  .grid > * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand-coral);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-field px-5 py-2 text-center font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand-coral-dark text-white hover:bg-[#a93220];
+  }
+  .btn-teal {
+    @apply bg-brand-teal text-white hover:bg-brand-teal-dark;
+  }
+  .btn-outline {
+    @apply border border-brand-teal bg-white text-brand-teal hover:bg-brand-mist;
+  }
+  .btn-quiet {
+    @apply px-3 text-brand-teal hover:bg-brand-mist;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-field border border-[#8ba09e] bg-white px-3 py-2 text-base text-brand-ink placeholder:text-[#647a78];
+  }
+  .link {
+    @apply font-semibold text-brand-teal underline decoration-brand-teal/40 underline-offset-4 hover:decoration-brand-teal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body,
+  main {
+    background: #fff !important;
+  }
+}
