@@ -10,4 +10,4 @@ Hiện có: khởi động, Flyway chạy V1 đến V5, và `GET /api/v1/health`
 ./mvnw test          # cần Docker đang chạy
 ```
 
-Chạy ngoài Docker: mở cổng CSDL bằng `docker-compose.dev.yml`, đặt biến `DB_PASSWORD` rồi chạy `./mvnw spring-boot:run`.
+Chạy ngoài Docker: mở cổng CSDL bằng `infra/compose.dev.yml`, đặt biến `DB_PASSWORD` rồi chạy `./mvnw spring-boot:run`.

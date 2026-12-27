@@ -1,5 +1,5 @@
-# Trạm Thuốc Xa Nhà. Chạy: docker compose up -d --build --wait
-# Chỉ frontend mở cổng ra ngoài. Cần mở thêm cổng khi phát triển thì dùng kèm docker-compose.dev.yml.
+# Trạm Thuốc Xa Nhà. Chạy: docker compose --env-file .env -f infra/compose.yml up -d --build --wait
+# Chỉ frontend mở cổng ra ngoài. Cần mở thêm cổng khi phát triển thì dùng kèm infra/compose.dev.yml.
 name: tram-thuoc-xa-nha
 
 services:
@@ -58,12 +58,12 @@ services:
     restart: unless-stopped
 
   backend:
-    build: ./backend
+    build: ../backend
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tram_thuoc}
       DB_USER: ${POSTGRES_USER:-tram_thuoc}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-    # Không chờ ml-service: AI tắt thì web vẫn phải chạy
+    # Không chờ ai: AI tắt thì web vẫn phải chạy
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,10 +77,10 @@ services:
     restart: unless-stopped
 
   # Nằm ở mạng riêng với backend, không thấy được CSDL
-  ml-service:
+  ai:
     build:
-      context: ./ml-service
-      dockerfile: Dockerfile.nha-thuoc
+      context: ../ai
+      dockerfile: Dockerfile
     networks: [ai]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
@@ -91,7 +91,7 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: ../frontend
       args:
         BACKEND_URL: http://backend:8080
     ports:

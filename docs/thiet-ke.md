@@ -344,7 +344,7 @@ self-care-health/
 │   └── com/team/health/
 │       ├── identity/  catalog/  prescription/  order/
 │       ├── reminder/  sharing/  notification/  admin/  shared/
-└── ml-service/                FastAPI
+└── ai/                        FastAPI
     ├── app/                   ocr, kie, normalize, adherence, main
     ├── training/              script train, đánh giá
     └── tests/

@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Giao diện nhà thuốc
+
+- Giữ hệ nhận diện riêng của dự án. Dùng luồng tìm sản phẩm, xem điều kiện mua, gửi đơn thuốc, giỏ và checkout.
+- Đọc trạng thái giá, tồn, đơn và quyền mua từ backend khi tính năng đã nối API. Gắn nhãn dữ liệu giả trong chế độ demo.
+- Trợ lý hỏi đáp có lối chuyển nhân viên và màn xem trước phần tóm tắt. Tách giao diện trợ lý khỏi quyền thay đổi giỏ hoặc xác nhận đơn.
+- Chạy npm run check từ frontend/.

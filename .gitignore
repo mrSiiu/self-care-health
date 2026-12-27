@@ -7,8 +7,8 @@
 # Dữ liệu DDXPlus và mô hình (file lớn, tải riêng)
 data/raw/
 data/processed/
-ml-service/models/*.pkl
-ml-service/models/*.joblib
+archive/ddxplus/models/*.pkl
+archive/ddxplus/models/*.joblib
 
 # Java / Maven
 backend/target/

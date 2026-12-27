@@ -2,7 +2,7 @@ spring:
   application:
     name: tram-thuoc-xa-nha
   datasource:
-    # Mặc định dùng khi chạy backend ngoài Docker cùng docker-compose.dev.yml. Mật khẩu luôn lấy từ môi trường.
+    # Mặc định dùng khi chạy backend ngoài Docker cùng infra/compose.dev.yml. Mật khẩu luôn lấy từ môi trường.
     url: ${DB_URL:jdbc:postgresql://localhost:5434/tram_thuoc}
     username: ${DB_USER:tram_thuoc}
     password: ${DB_PASSWORD}

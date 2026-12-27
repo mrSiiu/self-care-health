@@ -3,7 +3,7 @@
 **Đề tài:** Nền tảng hỗ trợ tự chăm sóc sức khỏe tại nhà cho người sống một mình: sàng lọc triệu chứng, hướng dẫn chăm sóc và cảnh báo người thân, tích hợp Học máy
 
 **Đầu vào:** [Nghiệp vụ v1.1](01-phan-tich-nghiep-vu.md) (15 bệnh, ngưỡng, mục tiêu mô hình), [Thiết kế](03-thiet-ke.md) mục 2 (hợp đồng `/predict`) và mục 4.3 (chuỗi mức xử lý).
-**Mã nguồn:** [`ml-service/`](../ml-service/). Cách chạy (máy cá nhân, Kaggle): [`ml-service/README.md`](../ml-service/README.md).
+**Mã nguồn:** [`archive/ddxplus/`](../archive/ddxplus/). Cách chạy (máy cá nhân, Kaggle): [`archive/ddxplus/README.md`](../archive/ddxplus/README.md).
 
 > Các bảng kết quả ở mục 6 để trống vì phải điền bằng số đo thật sau khi chạy pipeline trên DDXPlus. Code đã được chạy thử trên dữ liệu giả cùng định dạng; số đo trên dữ liệu giả không được đưa vào báo cáo.
 

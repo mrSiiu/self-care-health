@@ -1,14 +1,14 @@
 # ML service (Python FastAPI) – Giai đoạn 4
 
 > **Mã cũ, không được dùng.** Tài liệu này mô tả phần dự đoán bệnh của đề tài trước, trái luật L3 (AI không chẩn đoán).
-> Dịch vụ đang chạy là `app/nha_thuoc.py`, dựng bằng `Dockerfile.nha-thuoc`. Xem [README gốc](../README.md).
+> Dịch vụ đang chạy nằm trong [ai/](../../ai/). Các hướng dẫn bên dưới mô tả đề tài cũ và được giữ làm tư liệu.
 
 Mô hình dự đoán bệnh từ triệu chứng, train trên **DDXPlus** (49 bệnh, ~1,3 triệu ca), và service FastAPI
-mà backend gọi qua `HttpMlAdapter`. Hợp đồng API: [docs/03-thiet-ke.md](../docs/03-thiet-ke.md), mục 2.
-Phương pháp và cách đánh giá: [docs/04-hoc-may.md](../docs/04-hoc-may.md).
+mà backend gọi qua `HttpMlAdapter`. Hợp đồng API: [docs/03-thiet-ke.md](../../docs/03-thiet-ke.md), mục 2.
+Phương pháp và cách đánh giá: [docs/04-hoc-may.md](../../docs/04-hoc-may.md).
 
 ```
-ml-service/
+archive/ddxplus/
 ├── config/pham_vi.json     8 bệnh trong phạm vi, 7 bệnh luật, cách chọn bệnh rất nặng, ngưỡng, mục tiêu
 ├── ddx/                    đọc dữ liệu, mã hóa đặc trưng, mô hình, độ đo
 ├── scripts/
@@ -23,13 +23,13 @@ ml-service/
 └── reports/                kết quả sinh ra, đưa vào quyển báo cáo
 ```
 
-Mặc định các script đọc dữ liệu ở `data/raw/` (gốc repo, xem [data/README.md](../data/README.md)).
+Mặc định các script đọc dữ liệu ở `data/raw/` (gốc repo, xem [data/README.md](../../data/README.md)).
 Dữ liệu ở chỗ khác thì thêm `--du-lieu <thư mục>`. Script tự tìm file kể cả khi file nằm trong thư mục con,
 không có đuôi, hoặc vẫn là `.zip`.
 
 ## 1. Cài đặt và kiểm tra (Windows, PowerShell)
 ```powershell
-cd ml-service
+cd archive/ddxplus
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -42,7 +42,7 @@ Kaggle có sẵn numpy, pandas, scikit-learn; train không cần FastAPI.
 ```python
 # Ô 1 – lấy code (bật Internet trong Settings của notebook)
 !git clone https://github.com/mrSiiu/self-care-health.git
-%cd self-care-health/ml-service
+%cd self-care-health/archive/ddxplus
 import sklearn; print("scikit-learn", sklearn.__version__)   # ghi lại số này
 
 # Ô 2 – đường dẫn dataset DDXPlus đã Add Input (xem ở khung Input bên phải)
@@ -58,9 +58,9 @@ DATA = "/kaggle/input/<ten-dataset-ddxplus>"
 !zip -r /kaggle/working/ket_qua_ml.zip models reports
 ```
 
-Tải `ket_qua_ml.zip` về rồi giải nén vào `ml-service/`. `models/` giữ trên máy, không commit.
+Tải `ket_qua_ml.zip` về rồi giải nén vào `archive/ddxplus/`. `models/` giữ trên máy, không commit.
 Thư mục `reports/` (các file `.md`, `.csv`) và `V2__benh_ddxplus.sql` thì commit.
-Riêng V2, chép vào `backend/src/main/resources/db/migration/`.
+Giữ SQL cũ ngoài thư mục migration hiện hành.
 
 > **Phiên bản scikit-learn phải trùng.** `model.joblib` là pickle, nên phải tải lại bằng đúng bản scikit-learn
 > đã train trên Kaggle. Sửa dòng `scikit-learn` trong `requirements.txt` thành `scikit-learn==<số ở Ô 1>`
