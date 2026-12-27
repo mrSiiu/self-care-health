@@ -15,7 +15,7 @@
 |---|---|---|
 | Backend | Spring Boot 3 (Java 21), modular monolith | [`backend/`](backend/) |
 | Dịch vụ ML | Python FastAPI | [`ml-service/`](ml-service/) |
-| Frontend | React + Vite | [`frontend/`](frontend/) |
+| Frontend | Next.js (App Router), TypeScript, Tailwind CSS v4 | [`frontend/`](frontend/) |
 | CSDL | PostgreSQL 16 + Flyway | [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration/) |
 | Email (demo) | Mailpit | [`docker-compose.yml`](docker-compose.yml) |
 
@@ -30,13 +30,20 @@
 Các sơ đồ viết bằng PlantUML. Có thể xem bằng [planttext.com](https://www.planttext.com) hoặc extension PlantUML trên VS Code.
 
 ## Chạy thử (đang dựng dần)
-Hiện mới chạy được phần hạ tầng: PostgreSQL và Mailpit.
+Hiện chạy được phần hạ tầng (PostgreSQL, Mailpit) và giao diện web với dữ liệu minh họa, chưa nối backend.
 ```bash
 cp .env.example .env
 docker compose up -d
 # Nạp schema (khi chưa có backend/Flyway):
 docker compose exec -T postgres psql -U hmnc -d hmnc < backend/src/main/resources/db/migration/V1__khoi_tao_csdl.sql
 # Xem email demo: http://localhost:8025
+```
+
+Giao diện web (cần Node.js 20.9 trở lên), tài khoản demo xem ở [`frontend/README.md`](frontend/README.md):
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:3000
 ```
 
 
