@@ -161,10 +161,10 @@ export function ApiWallet({ token }: { token: string }) {
     <>
       <PageHeader
         title="Ví đơn thuốc"
-        desc="Xem danh sách đơn bác sĩ và phiếu tư vấn OTC từ máy chủ, xác nhận đơn chờ và chuyển sang đặt thuốc khi đã duyệt."
+        desc="Xem danh sách đơn bác sĩ và phiếu tư vấn từ máy chủ, xác nhận đơn chờ và chuyển sang đặt thuốc khi đã duyệt."
       >
         <Badge tone="teal">Kết nối API</Badge>
-        <Link href="/gui-don" className="btn btn-primary">
+        <Link href="/submit-prescription" className="btn btn-primary">
           <ScanLine aria-hidden className="size-5" /> Gửi đơn mới
         </Link>
       </PageHeader>
@@ -186,7 +186,7 @@ export function ApiWallet({ token }: { token: string }) {
         <Card className="py-10 text-center text-pe-muted">Đang tải ví đơn thuốc...</Card>
       ) : !list.length ? (
         <Empty title="Chưa có đơn thuốc nào">
-          <p>Tải ảnh đơn bác sĩ hoặc chờ dược sĩ lập phiếu tư vấn OTC sau khi gửi tóm tắt.</p>
+          <p>Tải ảnh đơn bác sĩ hoặc chờ dược sĩ lập phiếu tư vấn sau khi gửi tóm tắt.</p>
         </Empty>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]">
@@ -248,7 +248,7 @@ export function ApiWallet({ token }: { token: string }) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-bold text-pe-ink">
-                      {detail.type === "PHIEU_DUOC_SI" ? "Phiếu tư vấn dược sĩ (OTC)" : "Đơn bác sĩ"}
+                      {detail.type === "PHIEU_DUOC_SI" ? "Phiếu tư vấn dược sĩ" : "Đơn bác sĩ"}
                     </h2>
                     <p className="mt-0.5 text-xs text-pe-muted">
                       ID: <code>{detail.id}</code> · Phiên bản v{detail.version}
@@ -370,7 +370,7 @@ export function ApiWallet({ token }: { token: string }) {
                     )}
 
                     {detail.status === "DA_DUYET" && (
-                      <Link href={`/gio-hang?don=${encodeURIComponent(detail.id)}`} className="btn btn-primary">
+                      <Link href={`/cart?prescription=${encodeURIComponent(detail.id)}`} className="btn btn-primary">
                         Đặt thuốc từ đơn này
                       </Link>
                     )}

@@ -15,10 +15,14 @@ flowchart LR
 
 | Phần | Trách nhiệm | Hiện trạng |
 | --- | --- | --- |
-| Frontend | Danh mục, chi tiết, giỏ, gửi đơn thuốc, theo dõi đơn, hộp thoại hỏi đáp | Giao diện nhà thuốc dùng dữ liệu mẫu |
-| Backend | Xác thực, phân quyền, danh mục, tồn kho, đơn thuốc, checkout, phiên chat, chuyển dược sĩ | [API backend](backend-api.md) đã triển khai các luồng cốt lõi |
+| Frontend | Danh mục, chi tiết, giỏ, gửi đơn thuốc, theo dõi đơn, hộp thoại hỏi đáp | Chế độ API cho luồng nhà thuốc cốt lõi và chế độ demo cho dữ liệu minh họa |
+| Backend | Xác thực, phân quyền, danh mục, tồn kho, đơn thuốc, checkout, phiên chat, chuyển dược sĩ | [API backend](backend-api.md) triển khai các luồng cốt lõi, API chăm sóc và quản trị |
 | AI | Xử lý đầu vào giới hạn, hỏi theo kịch bản, tóm tắt | FastAPI hỏi đáp theo kịch bản, không gọi LLM bên ngoài |
 | Infra | Mạng, cấu hình môi trường, volume, CI | Compose cho phát triển và demo |
+
+## Modular monolith ở backend
+
+`backend/` đóng gói thành một ứng dụng Spring Boot. Mỗi module tách ca sử dụng, luật nghiệp vụ, cổng và adapter. Module giao tiếp qua ca sử dụng công khai. PostgreSQL giữ các bất biến liên quan đến đơn thuốc, đặt thuốc và lịch uống. Các adapter đọc tổng hợp dữ liệu khi cần, trong phạm vi quyền hiện tại. Xem [cấu trúc backend](../backend/README.md) để biết module và cách chạy kiểm thử.
 
 ## Mua hàng
 

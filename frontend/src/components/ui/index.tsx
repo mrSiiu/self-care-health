@@ -44,11 +44,11 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex w-fit items-center gap-1.5 rounded-md px-2.5 py-1 text-sm leading-5 font-semibold",
+        "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-5 font-semibold",
         TONES[tone],
       )}
     >
-      {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+      {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
       {children}
     </span>
   );
@@ -64,17 +64,19 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-pe-border pb-5">
       <div className="max-w-2xl">
-        <h1 className="text-3xl leading-tight font-bold text-pe-ink sm:text-4xl">{title}</h1>
-        {desc && <p className="mt-3 text-pe-muted">{desc}</p>}
+        <h1 className="text-2xl leading-tight font-bold tracking-tight text-pe-ink sm:text-3xl">
+          {title}
+        </h1>
+        {desc && <p className="mt-1.5 text-sm leading-6 text-pe-muted">{desc}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-3">{children}</div>}
+      {children && <div className="flex flex-wrap gap-2.5">{children}</div>}
     </div>
   );
 }
 
-/** Tiêu đề trang kèm ảnh, dùng ở Tủ thuốc, Lịch nhắc, Thuốc mang đi */
+/** Banner header with image used on Cabinet, Reminders, and Travel pages */
 export function Banner({
   title,
   desc,
@@ -89,11 +91,13 @@ export function Banner({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 grid overflow-hidden rounded-card bg-gradient-to-r from-pe-teal-dark to-pe-teal text-white shadow-card md:grid-cols-[1.3fr_1fr]">
-      <div className="p-6 sm:p-10">
-        <h1 className="text-3xl leading-tight font-bold text-white sm:text-4xl">{title}</h1>
-        <p className="mt-3 max-w-xl text-white/90">{desc}</p>
-        {children && <div className="mt-6 flex flex-wrap gap-3">{children}</div>}
+    <div className="mb-8 grid overflow-hidden rounded-card bg-gradient-to-r from-pe-teal-deep via-pe-teal-dark to-pe-teal text-white shadow-elevated md:grid-cols-[1.3fr_1fr]">
+      <div className="p-6 sm:p-9">
+        <h1 className="text-2xl leading-tight font-bold tracking-tight text-white sm:text-3xl">
+          {title}
+        </h1>
+        <p className="mt-2.5 max-w-xl text-sm leading-6 text-white/90 sm:text-base">{desc}</p>
+        {children && <div className="mt-5 flex flex-wrap gap-3">{children}</div>}
       </div>
       <SafeImage src={image} alt={alt} bleed preload className="min-h-52" />
     </div>
@@ -112,7 +116,10 @@ export function Notice({
   const Icon = tone === "danger" ? TriangleAlert : tone === "amber" ? CircleAlert : Info;
   return (
     <div
-      className={cx("flex gap-3 rounded-field border border-pe-border/60 p-4", TONES[tone])}
+      className={cx(
+        "flex gap-3 rounded-field border border-pe-border/60 p-4 text-sm leading-6",
+        TONES[tone],
+      )}
       role={tone === "danger" ? "alert" : undefined}
     >
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
@@ -146,9 +153,9 @@ export function Field({
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-card border border-dashed border-pe-border-strong bg-white px-6 py-12 text-center">
+    <div className="rounded-card border border-dashed border-pe-border-strong bg-white px-6 py-12 text-center shadow-card">
       <p className="text-lg font-semibold text-pe-ink">{title}</p>
-      {children && <div className="mx-auto mt-2 max-w-md text-pe-muted">{children}</div>}
+      {children && <div className="mx-auto mt-2 max-w-md text-sm leading-6 text-pe-muted">{children}</div>}
     </div>
   );
 }
@@ -189,13 +196,13 @@ export function RxBadge({ rx }: { rx: boolean }) {
 }
 
 export function RxStatusBadge({ status }: { status: RxStatus }) {
-  if (status === "da-duyet")
+  if (status === "approved")
     return (
       <Badge tone="teal" icon={CircleCheck}>
         Đã duyệt
       </Badge>
     );
-  if (status === "can-bo-sung")
+  if (status === "needs_revision")
     return (
       <Badge tone="danger" icon={CircleAlert}>
         Cần bổ sung
@@ -210,10 +217,10 @@ export function RxStatusBadge({ status }: { status: RxStatus }) {
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const map: Record<OrderStatus, [Tone, AppIcon, string]> = {
-    "dang-chuan-bi": ["teal", PackageCheck, "Đang chuẩn bị"],
-    "san-sang": ["teal", PackageCheck, "Sẵn sàng"],
-    "hoan-thanh": ["gray", CircleCheck, "Đã nhận"],
-    "da-huy": ["danger", X, "Đã hủy"],
+    preparing: ["teal", PackageCheck, "Đang chuẩn bị"],
+    ready: ["teal", PackageCheck, "Sẵn sàng"],
+    completed: ["gray", CircleCheck, "Đã nhận"],
+    cancelled: ["danger", X, "Đã hủy"],
   };
   const [tone, icon, label] = map[status];
   return (

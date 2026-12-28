@@ -94,10 +94,10 @@ export function LandingPillars() {
               ))}
             </ul>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/tra-cuu" className="btn btn-primary rounded-full px-5 text-sm">
+              <Link href="/medicines" className="btn btn-primary rounded-full px-5 text-sm">
                 Tra cứu danh mục thuốc <ArrowRight aria-hidden className="size-4" />
               </Link>
-              <Link href="/gui-don" className="btn btn-outline rounded-full px-5 text-sm">
+              <Link href="/submit-prescription" className="btn btn-outline rounded-full px-5 text-sm">
                 Gửi đơn thuốc
               </Link>
             </div>

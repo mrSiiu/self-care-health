@@ -69,7 +69,7 @@ export function RegCheck() {
                   {found.form}, {found.pack.toLowerCase()}
                 </p>
                 <p>Nhà sản xuất: {found.maker}</p>
-                <Link href={`/tra-cuu/${found.slug}`} className="link mt-2 inline-block">
+                <Link href={`/medicines/${found.slug}`} className="link mt-2 inline-block">
                   Xem chi tiết thuốc
                 </Link>
               </div>

@@ -9,14 +9,16 @@ import { addItem, buildOrders, canBuy, maxQty, purchaseAction } from "./rules";
 import { SEED, type AppState } from "./state";
 
 /**
- * Kho dữ liệu phía trình duyệt.
- * - Khi đăng nhập qua backend (`authMode === "api"`), phiên Bearer lưu trong sessionStorage.
- * - Khi dùng tài khoản demo (`authMode === "demo"`), giữ nguyên luồng dữ liệu mẫu cục bộ.
+ * Client-side application store.
+ * - When signed in via the backend (`authMode === "api"`), the Bearer session lives in sessionStorage.
+ * - When using a demo account (`authMode === "demo"`), local mock state persists in localStorage.
  */
-const KEY = "tram-thuoc-xa-nha/v3";
-const OLD_KEY = "tram-thuoc-xa-nha/v2";
-const SESSION_KEY = "tram-thuoc-xa-nha/phien";
-const API_SESSION_KEY = "tram-thuoc-xa-nha/api-session";
+const STORAGE_KEY = "self-care-health/v4";
+const LEGACY_KEYS = ["tram-thuoc-xa-nha/v3", "tram-thuoc-xa-nha/v2"];
+const SESSION_KEY = "self-care-health/session";
+const LEGACY_SESSION_KEY = "tram-thuoc-xa-nha/phien";
+const API_SESSION_KEY = "self-care-health/api-session";
+const LEGACY_API_SESSION_KEY = "tram-thuoc-xa-nha/api-session";
 
 export interface ApiUser {
   id: string;
@@ -36,10 +38,10 @@ export interface ApiSession {
 export type AuthMode = "api" | "demo" | "guest";
 
 const ROLE_MAP: Record<BackendRole, Role> = {
-  NGUOI_DUNG: "nguoi-dung",
-  DUOC_SI: "duoc-si",
-  BAC_SI: "bac-si",
-  QUAN_TRI: "quan-tri",
+  NGUOI_DUNG: "customer",
+  DUOC_SI: "pharmacist",
+  BAC_SI: "doctor",
+  QUAN_TRI: "admin",
 };
 
 export function mapBackendRole(role: BackendRole): Role {
@@ -66,16 +68,21 @@ function restoreApiSession(raw: string | null): ApiSession | null {
   }
 }
 
-/** Đọc dữ liệu đã lưu. Mục nào thiếu hoặc sai kiểu thì lấy dữ liệu mẫu, để bản lưu cũ không làm hỏng trang. */
+/** Restore persisted state safely, falling back to SEED for missing or mismatched fields. */
 function restore(raw: string | null): AppState {
   if (!raw) return SEED;
   const saved: unknown = JSON.parse(raw);
   if (!saved || typeof saved !== "object") return SEED;
   const valid = Object.entries(saved).filter(([key, value]) => {
     const seed = SEED[key as keyof AppState];
-    return Array.isArray(seed) ? Array.isArray(value) : typeof seed === typeof value;
+    if (Array.isArray(seed)) return Array.isArray(value);
+    if (seed !== null && typeof seed === "object") {
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    }
+    return typeof seed === typeof value;
   });
   const state: AppState = { ...SEED, ...Object.fromEntries(valid) };
+  state.personalProfile = { ...SEED.personalProfile, ...state.personalProfile };
   const added = SEED.accounts.filter((a) => !state.accounts.some((x) => x.id === a.id));
   return added.length ? { ...state, accounts: [...state.accounts, ...added] } : state;
 }
@@ -91,6 +98,18 @@ function useStoreValue() {
 
   useEffect(() => {
     try {
+      sessionStorage.removeItem(LEGACY_SESSION_KEY);
+      sessionStorage.removeItem(LEGACY_API_SESSION_KEY);
+      localStorage.removeItem(LEGACY_SESSION_KEY);
+      for (const legacyKey of LEGACY_KEYS) {
+        if (localStorage.getItem(legacyKey) !== null) {
+          localStorage.removeItem(legacyKey);
+          if (legacyKey === "tram-thuoc-xa-nha/v2") {
+            void clearPrescriptionImages();
+          }
+        }
+      }
+
       const savedApi = restoreApiSession(sessionStorage.getItem(API_SESSION_KEY));
       if (savedApi) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -99,13 +118,9 @@ function useStoreValue() {
         sessionStorage.removeItem(API_SESSION_KEY);
         setAccountId(sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY));
       }
-      setState(restore(localStorage.getItem(KEY)));
-      if (localStorage.getItem(OLD_KEY) !== null) {
-        localStorage.removeItem(OLD_KEY);
-        void clearPrescriptionImages();
-      }
+      setState(restore(localStorage.getItem(STORAGE_KEY)));
     } catch {
-      /* Trình duyệt chặn lưu trữ thì dùng dữ liệu mẫu */
+      /* Storage blocked; stay on SEED state */
     }
     loaded.current = true;
     setReady(true);
@@ -113,13 +128,13 @@ function useStoreValue() {
 
   useEffect(() => {
     const sync = (e: StorageEvent) => {
-      if (e.key !== KEY && e.key !== null) return;
+      if (e.key !== STORAGE_KEY && e.key !== null) return;
       try {
         const next = restore(e.newValue);
         fromOtherTab.current = true;
         setState({ ...next });
       } catch {
-        /* Tab khác ghi dữ liệu hỏng thì giữ nguyên tab này */
+        /* Ignore malformed payloads from other tabs */
       }
     };
     window.addEventListener("storage", sync);
@@ -133,9 +148,9 @@ function useStoreValue() {
       return;
     }
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      /* Hết dung lượng hoặc bị chặn */
+      /* Storage quota exceeded or blocked */
     }
   }, [state]);
 
@@ -162,7 +177,7 @@ function useStoreValue() {
           sessionStorage.setItem(SESSION_KEY, a.id);
           localStorage.setItem(SESSION_KEY, a.id);
         } catch {
-          /* Trình duyệt chặn lưu trữ */
+          /* Storage blocked */
         }
         setToast(`Xin chào ${a.name} (chế độ minh họa)`);
       },
@@ -174,13 +189,13 @@ function useStoreValue() {
           localStorage.removeItem(SESSION_KEY);
           sessionStorage.setItem(API_SESSION_KEY, JSON.stringify(session));
         } catch {
-          /* Trình duyệt chặn lưu trữ */
+          /* Storage blocked */
         }
         setToast(`Đã đăng nhập ${session.user.name}`);
       },
       reset: () => {
         try {
-          localStorage.removeItem(KEY);
+          localStorage.removeItem(STORAGE_KEY);
         } catch {}
         void clearPrescriptionImages();
         setState(SEED);
@@ -201,27 +216,27 @@ function useStoreValue() {
           const next = Math.max(...s.prescriptions.map((x) => Number(x.id.slice(3)))) + 1;
           return {
             prescriptions: [
-              { ...p, id: `DT-${next}`, kind: "don-bac-si", status: "cho-duyet" },
+              { ...p, id: `DT-${next}`, kind: "doctor_prescription", status: "pending_review" },
               ...s.prescriptions,
             ],
           };
         });
         setToast("Đã gửi đơn cho dược sĩ");
       },
-      reviewPrescription: (id: string, status: "da-duyet" | "can-bo-sung", note: string) => {
+      reviewPrescription: (id: string, status: "approved" | "needs_revision", note: string) => {
         patch((s) => ({
           prescriptions: s.prescriptions.map((p) => (p.id === id ? { ...p, status, note } : p)),
         }));
-        setToast(status === "da-duyet" ? `Đã duyệt đơn ${id}` : `Đã yêu cầu bổ sung đơn ${id}`);
+        setToast(status === "approved" ? `Đã duyệt đơn ${id}` : `Đã yêu cầu bổ sung đơn ${id}`);
       },
       cancelDemoOrder: (orderId: string) => {
         let cancelled = false;
         patch((s) => {
           const target = s.orders.find((o) => o.id === orderId);
-          if (!target || target.status !== "dang-chuan-bi") return {};
+          if (!target || target.status !== "preparing") return {};
           cancelled = true;
           return {
-            orders: s.orders.map((o) => (o.id === orderId ? { ...o, status: "da-huy" } : o)),
+            orders: s.orders.map((o) => (o.id === orderId ? { ...o, status: "cancelled" } : o)),
           };
         });
         if (cancelled) {
@@ -243,27 +258,27 @@ function useStoreValue() {
     } catch {}
     if (token) {
       void apiLogout(token).catch(() => {
-        /* Phiên cục bộ đã được xóa kể cả khi mạng lỗi */
+        /* Clear local session even if the network request fails */
       });
     }
     setToast("Đã đăng xuất");
   }, [apiSession]);
 
-  const demoAccount = state.accounts.find((a) => a.id === accountId && a.state === "hoat-dong") ?? null;
+  const demoAccount = state.accounts.find((a) => a.id === accountId && a.state === "active") ?? null;
   const account: Account | null = apiSession
     ? {
         id: apiSession.user.id,
         name: apiSession.user.name,
         email: apiSession.user.email,
         role: apiSession.user.role,
-        state: "hoat-dong",
+        state: "active",
       }
     : demoAccount;
   const authMode: AuthMode = apiSession ? "api" : demoAccount ? "demo" : "guest";
   const apiToken = apiSession?.token ?? null;
   const apiUser = apiSession?.user ?? null;
 
-  /** Trả về false nếu quy tắc mua không cho phép */
+  /** Returns false if purchase rules deny adding this medicine */
   const addToCart = (slug: string, qtyDelta = 1) => {
     if (!account || !canBuy(purchaseAction(state, slug, true))) {
       setToast("Thuốc này cần được duyệt trước khi mua");
@@ -282,7 +297,7 @@ function useStoreValue() {
     return true;
   };
 
-  /** Xét lại quy tắc mua ngay lúc đặt. Trả về danh sách đơn mới tạo (rỗng nếu không hợp lệ). */
+  /** Re-validates purchase rules at checkout. Returns created orders (empty if invalid). */
   const placeOrderWithReceipt = (method: Order["method"], place: string): Order[] => {
     const built = buildOrders(state, method, place);
     if (!account || !built.orders.length) {
@@ -293,11 +308,11 @@ function useStoreValue() {
       const next = buildOrders(s, method, place);
       return { orders: [...next.orders, ...s.orders], cart: next.cart };
     });
-    setToast(method === "giu" ? "Đã gửi yêu cầu giữ thuốc" : "Đã đặt giao thuốc");
+    setToast(method === "pickup" ? "Đã gửi yêu cầu giữ thuốc" : "Đã đặt giao thuốc");
     return built.orders;
   };
 
-  /** Xét lại quy tắc mua ngay lúc đặt. Trả về false nếu không món nào đặt được. */
+  /** Re-validates purchase rules at checkout. Returns false if no item could be ordered. */
   const placeOrder = (method: Order["method"], place: string) =>
     placeOrderWithReceipt(method, place).length > 0;
 

@@ -29,7 +29,7 @@ export function AdminCatalog() {
           />
         </label>
       </PageHeader>
-      <Card className="overflow-x-auto !p-0">
+      <Card className="overflow-x-auto p-0!">
         <table className="w-full min-w-[860px] text-left">
           <thead className="bg-pe-teal-soft">
             <tr>

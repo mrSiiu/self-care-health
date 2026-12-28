@@ -8,8 +8,8 @@ Xem [kiến trúc và lộ trình](docs/architecture.md), [thiết kế nghiệp
 
 ## Hiện có gì
 
-- Sáu dịch vụ chạy bằng Docker Compose, CSDL 30 bảng với các luật chặn ở tầng dữ liệu.
-- Giao diện web chạy với **dữ liệu mẫu trong trình duyệt**, chưa nối backend.
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 34 bảng với các luật chặn ở tầng dữ liệu.
+- Giao diện có chế độ **demo** và chế độ **API** cho danh mục, đơn thuốc, đặt thuốc và trợ lý.
 - Backend có API danh mục, tài khoản, đơn thuốc, đặt thuốc và hỏi đáp chuyển tiếp. Xem [tài liệu API](docs/backend-api.md).
 
 | Dịch vụ | Công nghệ | Mở ra ngoài |
@@ -55,7 +55,7 @@ Các cổng chỉ mở trên máy này: PostgreSQL 5434, MinIO 9000 và 9001, Ma
 
 ## Kiểm tra CSDL
 
-Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 30:
+Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 34:
 
 ```bash
 docker compose --env-file .env -f infra/compose.yml exec postgres psql -U tram_thuoc -d tram_thuoc -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'"
@@ -90,11 +90,11 @@ npm test
 
 | Thư mục | Nội dung |
 | --- | --- |
-| [frontend/](frontend/) | Giao diện nhà thuốc và tài khoản demo |
+| [frontend/](frontend/) | Giao diện nhà thuốc với chế độ API và demo |
 | [backend/](backend/) | API, Flyway và kiểm tra luật nghiệp vụ |
 | [ai/](ai/) | FastAPI nội bộ cho trợ lý hỏi đáp và xử lý đầu vào |
 | [infra/](infra/) | Docker Compose và hướng dẫn chạy |
 | [docs/](docs/) | Kiến trúc, luồng, API dự kiến và tài liệu nghiệp vụ |
 | [archive/ddxplus/](archive/ddxplus/) | Mã dự đoán bệnh của đề tài cũ, ngoài build và CI |
 
-[GitHub Actions](.github/workflows/ci.yml) kiểm tra frontend, backend, AI và cấu hình Compose khi mở PR vào main. Frontend vẫn chạy dữ liệu mẫu. Dịch vụ AI dùng kịch bản hỏi đáp nội bộ.
+[GitHub Actions](.github/workflows/ci.yml) kiểm tra frontend, backend, AI và cấu hình Compose khi mở PR vào main. Dịch vụ AI dùng kịch bản hỏi đáp nội bộ.

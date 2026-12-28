@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/icons";
 import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
 import { requestOpenAuth } from "@/features/auth/auth-drawer";
+import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
 import { BuyButton } from "@/features/medicines/buy-button";
 import { packshotForMedicine } from "@/features/medicines/packshot";
 import { requestOpenCart } from "@/features/orders/cart-drawer";
@@ -70,10 +71,10 @@ export interface OrderMedicineModel {
 }
 
 const RECOMMENDED_CATEGORIES = [
-  { label: "Giảm đau & Hạ sốt", sub: "Paracetamol, Ibuprofen", href: "/tra-cuu?q=Paracetamol", img: images.cat_pain_fever },
-  { label: "Cảm cúm & Sổ mũi", sub: "Hỗ trợ triệu chứng thông thường", href: "/tra-cuu?q=Loratadine", img: images.cat_cold_flu },
-  { label: "Tiêu hóa & Dạ dày", sub: "Thuốc dạ dày, men vi sinh", href: "/tra-cuu?q=Omeprazole", img: images.cat_digestive },
-  { label: "Dị ứng & Mẩn ngứa", sub: "Cetirizine, Fexofenadine", href: "/tra-cuu?q=Cetirizine", img: images.cat_allergy },
+  { label: "Giảm đau & Hạ sốt", sub: "Paracetamol, Ibuprofen", href: "/medicines?q=Paracetamol", img: images.cat_pain_fever },
+  { label: "Cảm cúm & Sổ mũi", sub: "Hỗ trợ triệu chứng thông thường", href: "/medicines?q=Loratadine", img: images.cat_cold_flu },
+  { label: "Tiêu hóa & Dạ dày", sub: "Thuốc dạ dày, men vi sinh", href: "/medicines?q=Omeprazole", img: images.cat_digestive },
+  { label: "Dị ứng & Mẩn ngứa", sub: "Cetirizine, Fexofenadine", href: "/medicines?q=Cetirizine", img: images.cat_allergy },
 ];
 
 const PRECAUTIONS = [
@@ -184,7 +185,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
   }
 
   const packshot = packshotForMedicine(item.group, item.rx, item.name);
-  const isStaff = !!account && account.role !== "nguoi-dung";
+  const isStaff = !!account && account.role !== "customer";
   const demoMed = item.source === "demo" ? item.demoMedicine : undefined;
   const demoAction = demoMed ? purchaseAction(state, demoMed.slug, !!account) : null;
   const demoMax = demoMed ? maxQty(state, demoMed.slug) : 0;
@@ -194,10 +195,10 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
   const demoPrimaryRx = demoMed ? packsByPrescription(state, demoMed.slug)[0] : undefined;
 
   const statusReason: Record<string, string> = {
-    DANG_NHAP: "Đăng nhập để kiểm tra đơn đã duyệt và mở nút đặt mua cho sản phẩm này.",
-    GUI_DON: "Thuốc kê đơn cần ảnh đơn bác sĩ còn hạn 5 ngày đã được dược sĩ duyệt (luật L1, L2).",
-    GAP_DUOC_SI: "Thuốc không kê đơn cần dược sĩ xác nhận phiếu tư vấn trước khi thêm vào giỏ (luật L1).",
-    DON_HET_HAN: "Đơn đã duyệt cho thuốc này đã quá hạn 5 ngày kể từ ngày kê. Hãy tái khám để cập nhật đơn mới.",
+    SIGN_IN: "Đăng nhập để kiểm tra đơn đã duyệt và mở nút đặt mua cho sản phẩm này.",
+    SUBMIT_PRESCRIPTION: "Thuốc kê đơn cần ảnh đơn bác sĩ còn hạn 5 ngày đã được dược sĩ duyệt (luật L1, L2).",
+    CONSULT_PHARMACIST: "Thuốc không kê đơn cần dược sĩ xác nhận phiếu tư vấn trước khi thêm vào giỏ (luật L1).",
+    PRESCRIPTION_EXPIRED: "Đơn đã duyệt cho thuốc này đã quá hạn 5 ngày kể từ ngày kê. Hãy tái khám để cập nhật đơn mới.",
   };
 
   const metaCols = [
@@ -215,7 +216,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             Trang chủ
           </Link>
           <ChevronRight aria-hidden className="size-3.5 text-pe-subtle" />
-          <Link href="/tra-cuu" className="hover:text-pe-teal">
+          <Link href="/medicines" className="hover:text-pe-teal">
             Tra cứu thuốc
           </Link>
           <ChevronRight aria-hidden className="size-3.5 text-pe-subtle" />
@@ -231,14 +232,14 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
         {/* Cột trái: Nguồn đối chiếu & Mục lục nhanh sticky */}
         <aside className="hidden lg:sticky lg:top-32 lg:flex lg:flex-col lg:gap-4">
           <div className="rounded-card border border-pe-border bg-white p-4">
-            <p className="text-[11px] font-semibold tracking-wider text-pe-muted uppercase">
+            <p className="text-xs font-semibold tracking-wider text-pe-muted uppercase">
               Nguồn đối chiếu
             </p>
             <p className="mt-1.5 text-sm font-semibold text-pe-ink">
               {item.source === "api" ? "Cục Quản lý Dược – Bộ Y tế" : "Danh mục mẫu cục bộ"}
             </p>
             <div className="my-3 h-px bg-pe-border" />
-            <p className="text-[11px] font-semibold tracking-wider text-pe-muted uppercase">
+            <p className="text-xs font-semibold tracking-wider text-pe-muted uppercase">
               Kiểm soát chuyên môn
             </p>
             <div className="mt-2 flex items-center gap-2.5">
@@ -300,7 +301,32 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
         </aside>
 
         {/* Cột giữa: Thẻ đặt thuốc & chi tiết lâm sàng */}
-        <article className="min-w-0 space-y-5">
+        <article className="min-w-0 space-y-6">
+          {/* StickyAnchorNav ngang trên di động */}
+          <nav
+            aria-label="Chuyển nhanh mục thông tin"
+            className="sticky top-16 z-20 -mx-1 flex gap-2 overflow-x-auto rounded-card border border-pe-border bg-white/95 p-2 shadow-card backdrop-blur-xs lg:hidden"
+          >
+            {sections.map((sec) => {
+              const isActive = activeSection === sec.id;
+              return (
+                <a
+                  key={sec.id}
+                  href={`#${sec.id}`}
+                  onClick={() => setActiveSection(sec.id)}
+                  className={cx(
+                    "inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition-colors",
+                    isActive
+                      ? "bg-pe-teal text-white"
+                      : "bg-pe-surface text-pe-body hover:bg-pe-teal-soft hover:text-pe-teal",
+                  )}
+                >
+                  {sec.label}
+                </a>
+              );
+            })}
+          </nav>
+
           {/* 1. Product Hero & Order Box */}
           <section
             id="tong-quan"
@@ -312,17 +338,19 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                   <RxBadge rx={item.rx} />
                   {item.group && <Badge tone="gray">{item.group}</Badge>}
                 </div>
-                <h1 className="mt-3 text-2xl font-bold leading-tight text-pe-ink sm:text-[26px]">
+                <h1 className="mt-3 text-[22px] leading-[1.3] font-bold text-pe-ink sm:text-[28px]">
                   {item.name}
                 </h1>
                 {item.pack && <p className="mt-1 text-sm text-pe-muted">{item.pack}</p>}
                 {item.summary && (
-                  <p className="mt-2.5 text-sm leading-6 text-pe-muted">{item.summary}</p>
+                  <p className="mt-2.5 max-w-[70ch] text-base leading-[1.6] font-normal text-pe-body">
+                    {item.summary}
+                  </p>
                 )}
 
                 {/* Giá do backend / danh mục quyết định */}
                 <div className="mt-4">
-                  <p className="text-3xl font-extrabold text-pe-teal tabular-nums">
+                  <p className="text-lg leading-[1.2] font-bold text-pe-teal tabular-nums sm:text-xl">
                     {money(Number(item.price))}
                     <span className="ml-1.5 text-sm font-medium text-pe-muted">
                       / {item.pack ? item.pack.split(" ")[0].toLowerCase() : "đơn vị"}
@@ -333,26 +361,24 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                   </p>
                 </div>
 
-                {/* Chọn quy cách đóng gói (kiểu web bán hàng) */}
+                {/* Chọn quy cách đóng gói (Unit Selector dạng pill radio) */}
                 <div className="mt-4">
                   <p className="mb-2 text-xs font-semibold tracking-wider text-pe-muted uppercase">
-                    Quy cách đóng gói
+                    Quy cách
                   </p>
-                  <div className="inline-flex relative items-center gap-3 rounded-xl border-2 border-pe-teal bg-pe-teal-soft/50 px-4 py-2.5 pr-9">
-                    <span className="block">
-                      <span className="block text-sm font-bold text-pe-teal-dark">
-                        {item.pack || item.dosageForm || "Đơn vị chuẩn"}
-                      </span>
-                      <span className="block text-xs font-semibold text-pe-muted tabular-nums">
-                        {money(Number(item.price))}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className="absolute top-0 right-0 grid size-5 place-items-center rounded-tr-[10px] rounded-bl-lg bg-pe-teal text-white"
+                  <div role="radiogroup" aria-label="Quy cách" className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked="true"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-pe-teal bg-pe-teal-soft px-4 py-2 text-sm font-semibold text-pe-teal-dark"
                     >
-                      <Check className="size-3" />
-                    </span>
+                      <Check aria-hidden className="size-4 text-pe-teal" />
+                      <span>{item.pack || item.dosageForm || "Đơn vị chuẩn"}</span>
+                      <span className="text-xs font-medium text-pe-muted tabular-nums">
+                        · {money(Number(item.price))}
+                      </span>
+                    </button>
                   </div>
                 </div>
 
@@ -398,7 +424,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     imgClassName="object-cover"
                     sizes="220px"
                   />
-                  <span className="absolute bottom-2 left-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-pe-muted border border-pe-border">
+                  <span className="absolute bottom-2 left-2 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-pe-muted border border-pe-border">
                     Ảnh minh họa
                   </span>
                 </div>
@@ -407,12 +433,12 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     className={cx(
                       "grid h-9 min-w-9 place-items-center rounded-full border px-2 text-xs font-bold",
                       item.rx
-                        ? "border-pe-coral/40 bg-pe-coral-soft text-pe-danger"
+                        ? "border-pe-coral/40 bg-pe-danger-soft text-pe-danger"
                         : "border-pe-teal/35 bg-pe-teal-soft text-pe-teal",
                     )}
-                    title={item.rx ? "Thuốc kê đơn (Rx)" : "Không kê đơn (OTC)"}
+                    title={item.rx ? "Thuốc kê đơn" : "Không kê đơn"}
                   >
-                    {item.rx ? "Rx" : "OTC"}
+                    {item.rx ? "Kê đơn" : "Không kê đơn"}
                   </span>
                   <button
                     type="button"
@@ -438,7 +464,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             <dl className="mt-5 grid grid-cols-1 divide-y divide-pe-border border-y border-pe-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {metaCols.map((m) => (
                 <div key={m.label} className="py-3 sm:px-4 sm:first:pl-0 sm:last:pr-0">
-                  <dt className="text-[11px] font-semibold tracking-wider text-pe-muted uppercase">
+                  <dt className="text-xs font-semibold tracking-wider text-pe-muted uppercase">
                     {m.label}
                   </dt>
                   <dd className="mt-1 truncate text-sm font-semibold text-pe-ink">{m.value}</dd>
@@ -455,7 +481,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-pe-border bg-pe-surface/70 px-4 py-3">
                         <div>
                           <p className="text-xs font-bold text-pe-ink">Số lượng muốn đặt</p>
-                          <p className="text-[11px] text-pe-muted">
+                          <p className="text-xs text-pe-muted">
                             {demoPrimaryRx ? `Đơn ${demoPrimaryRx.prescriptionId} · ` : ""}
                             Còn mua được <strong className="text-pe-ink">{demoAvail}</strong>
                             {demoInCart > 0 ? ` (đã có ${demoInCart} trong giỏ)` : ""}
@@ -468,7 +494,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                               aria-label="Giảm số lượng"
                               disabled={clampedBuyQty <= 1}
                               onClick={() => setBuyQty((q) => Math.max(1, q - 1))}
-                              className="grid size-9 place-items-center rounded-l-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
+                              className="grid size-11 place-items-center rounded-l-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
                             >
                               <Minus aria-hidden className="size-3.5" />
                             </button>
@@ -480,26 +506,26 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                               aria-label="Tăng số lượng"
                               disabled={clampedBuyQty >= demoAvail}
                               onClick={() => setBuyQty((q) => Math.min(demoAvail, q + 1))}
-                              className="grid size-9 place-items-center rounded-r-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
+                              className="grid size-11 place-items-center rounded-r-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
                             >
                               <Plus aria-hidden className="size-3.5" />
                             </button>
                           </div>
                           <div className="text-right">
-                            <p className="text-[11px] text-pe-muted">Tạm tính</p>
-                            <p className="text-base font-extrabold text-pe-teal tabular-nums">
+                            <p className="text-xs text-pe-muted">Tạm tính</p>
+                            <p className="text-base font-bold text-pe-teal tabular-nums">
                               {money(clampedBuyQty * Number(item.price))}
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <button
                           type="button"
                           onClick={() => {
                             if (addToCart(demoMed.slug, clampedBuyQty)) {
-                              router.push("/gio-hang");
+                              router.push("/cart");
                             }
                           }}
                           className="btn btn-primary h-12 w-full justify-center rounded-full text-[15px] font-bold"
@@ -575,12 +601,13 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       med={demoMed}
                       className="h-12 w-full justify-center rounded-full text-[15px] font-bold"
                     />
-                    <Link
-                      href="/tu-van"
+                    <button
+                      type="button"
+                      onClick={requestOpenConsultation}
                       className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-pe-teal/30 bg-pe-teal-soft px-4 text-sm font-semibold text-pe-teal transition-colors hover:border-pe-teal hover:bg-pe-teal hover:text-white"
                     >
                       Hỏi dược sĩ về thuốc này
-                    </Link>
+                    </button>
                   </>
                 )
               ) : item.source === "api" ? (
@@ -593,19 +620,32 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     </span>
                     <Badge tone="teal">Danh mục DAV</Badge>
                   </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Link
-                      href={item.rx ? "/gui-don" : "/gio-hang"}
-                      className="btn btn-primary h-12 w-full justify-center rounded-full text-sm font-bold"
+                      href={item.rx ? "/submit-prescription" : "/cart"}
+                      className={cx(
+                        "btn h-12 w-full justify-center rounded-full text-sm font-semibold",
+                        item.rx ? "btn-prescription" : "btn-primary",
+                      )}
                     >
-                      {item.rx ? "Gửi đơn bác sĩ để đặt" : "Đặt từ đơn đã duyệt"}
+                      {item.rx ? "Gửi đơn thuốc" : "Đặt từ đơn đã duyệt"}
                     </Link>
-                    <Link
-                      href={item.rx ? "/gio-hang" : "/tu-van"}
-                      className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/40 text-sm font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
-                    >
-                      {item.rx ? "Đã có đơn duyệt? Đặt ngay" : "Nhờ dược sĩ tư vấn"}
-                    </Link>
+                    {item.rx ? (
+                      <Link
+                        href="/cart"
+                        className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/40 text-sm font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
+                      >
+                        Đã có đơn duyệt? Đặt ngay
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={requestOpenConsultation}
+                        className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/40 text-sm font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
+                      >
+                        Nhờ dược sĩ tư vấn
+                      </button>
+                    )}
                   </div>
                   {!account && (
                     <button
@@ -622,7 +662,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
           </section>
 
           {/* 2. Dải cam kết tin cậy */}
-          <div className="grid gap-3 rounded-card border border-pe-border bg-pe-sky-soft px-4 py-3.5 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-card border border-pe-border bg-pe-tint px-4 py-3.5 sm:grid-cols-3">
             {[
               { icon: ShieldCheck, text: "Đối chiếu danh mục DAV" },
               { icon: ClipboardCheck, text: "Dược sĩ kiểm tra đơn" },
@@ -642,7 +682,9 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             id="hoat-chat"
             className="scroll-mt-32 rounded-card border border-pe-border bg-white p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-pe-ink">Thông tin chung &amp; Hoạt chất</h2>
+            <h2 className="text-lg leading-[1.4] font-semibold text-pe-ink sm:text-xl">
+              Thông tin chung &amp; Hoạt chất
+            </h2>
             <dl className="mt-4 divide-y divide-pe-border border-y border-pe-border text-sm">
               <div className="grid grid-cols-[135px_1fr] gap-4 py-3">
                 <dt className="text-pe-muted">Hoạt chất</dt>
@@ -651,8 +693,8 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     item.ingredients.map((ing, idx) => (
                       <Link
                         key={`${ing.name}-${idx}`}
-                        href={`/tra-cuu?q=${encodeURIComponent(ing.name)}`}
-                        className="font-semibold text-pe-teal underline underline-offset-2 hover:text-pe-teal-hover"
+                        href={`/medicines?q=${encodeURIComponent(ing.name)}`}
+                        className="font-semibold text-pe-teal underline underline-offset-2 hover:text-pe-teal-dark"
                       >
                         {[ing.name, ing.strength].filter(Boolean).join(" ")}
                         {idx < item.ingredients.length - 1 ? "," : ""}
@@ -675,7 +717,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                 <dt className="text-pe-muted">Số đăng ký</dt>
                 <dd className="flex flex-wrap items-center gap-3 font-medium text-pe-ink">
                   <span className="tabular-nums">{item.registrationNumber || "—"}</span>
-                  <Link href="/kiem-tra-so-dang-ky" className="text-xs font-semibold text-pe-teal hover:underline">
+                  <Link href="/registration-check" className="text-xs font-semibold text-pe-teal hover:underline">
                     Kiểm tra SĐK
                   </Link>
                 </dd>
@@ -696,7 +738,9 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             id="luu-y"
             className="scroll-mt-32 rounded-card border border-pe-border bg-white p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-pe-ink">Lưu ý an toàn &amp; Thận trọng</h2>
+            <h2 className="text-lg leading-[1.4] font-semibold text-pe-ink sm:text-xl">
+              Lưu ý an toàn &amp; Thận trọng
+            </h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {PRECAUTIONS.map((p) => {
                 const isOpen = openPrecaution === p.id;
@@ -726,7 +770,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       />
                     </button>
                     {isOpen && (
-                      <p className="border-t border-pe-border px-3.5 py-3 text-xs leading-5 text-pe-muted">
+                      <p className="max-w-[70ch] border-t border-pe-border px-3.5 py-3 text-base leading-[1.6] font-normal text-pe-body">
                         {p.body}
                       </p>
                     )}
@@ -736,11 +780,16 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             </div>
 
             {item.cautions.length > 0 && (
-              <ul className="mt-5 list-disc space-y-2 pl-5 text-sm leading-6 text-pe-ink">
-                {item.cautions.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
+              <div className="safety-callout">
+                <p className="text-sm font-bold text-pe-callout-ink">
+                  Lưu ý &amp; Chống chỉ định quan trọng
+                </p>
+                <ul className="mt-2 max-w-[70ch] list-disc space-y-2 pl-5 text-base leading-[1.6] font-normal text-pe-callout-ink">
+                  {item.cautions.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <div className="mt-5">
@@ -756,8 +805,12 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             id="bao-quan"
             className="scroll-mt-32 rounded-card border border-pe-border bg-white p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-pe-ink">Bảo quản thuốc</h2>
-            <p className="mt-2.5 text-sm leading-6 text-pe-ink">{item.storage}</p>
+            <h2 className="text-lg leading-[1.4] font-semibold text-pe-ink sm:text-xl">
+              Bảo quản thuốc
+            </h2>
+            <p className="mt-2.5 max-w-[70ch] text-base leading-[1.6] font-normal text-pe-ink">
+              {item.storage}
+            </p>
             <p className="mt-2 text-xs leading-5 text-pe-muted">
               Luôn kiểm tra hạn sử dụng và tình trạng nguyên vẹn của vỉ/chai trước khi dùng. Để xa tầm tay
               trẻ em.
@@ -769,7 +822,9 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             id="quy-trinh-dat"
             className="scroll-mt-32 rounded-card border border-pe-border bg-white p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-pe-ink">Quy trình đặt thuốc an toàn</h2>
+            <h2 className="text-lg leading-[1.4] font-semibold text-pe-ink sm:text-xl">
+              Quy trình đặt thuốc an toàn
+            </h2>
             <ol className="mt-4 grid gap-4 sm:grid-cols-3">
               {[
                 {
@@ -815,7 +870,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-pe-ink">Chi nhánh nhà thuốc</h2>
-              <Link href="/gio-hang" className="text-xs font-semibold text-pe-teal hover:underline">
+              <Link href="/cart" className="text-xs font-semibold text-pe-teal hover:underline">
                 Chọn chi nhánh khi đặt &rarr;
               </Link>
             </div>
@@ -910,7 +965,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             >
               <div className="mb-4 flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-pe-ink">Thuốc cùng nhóm / hoạt chất</h2>
-                <Link href="/tra-cuu" className="text-xs font-semibold text-pe-teal hover:underline">
+                <Link href="/medicines" className="text-xs font-semibold text-pe-teal hover:underline">
                   Xem tất cả &rarr;
                 </Link>
               </div>
@@ -918,7 +973,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                 {item.related.map((rel) => (
                   <Link
                     key={rel.slug}
-                    href={`/tra-cuu/${rel.slug}`}
+                    href={`/medicines/${rel.slug}`}
                     className="group flex w-44 shrink-0 flex-col rounded-card border border-pe-border bg-white p-3 transition-colors hover:border-pe-teal"
                   >
                     <div className="aspect-[4/3] overflow-hidden rounded-field border border-pe-border/70 bg-pe-surface">
@@ -935,7 +990,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       {rel.name}
                     </p>
                     {rel.pack && (
-                      <p className="mt-0.5 truncate text-[11px] text-pe-muted">{rel.pack}</p>
+                      <p className="mt-0.5 truncate text-xs text-pe-muted">{rel.pack}</p>
                     )}
                     <div className="mt-auto flex items-center justify-between gap-1 pt-2">
                       <span className="text-sm font-bold text-pe-teal tabular-nums">
@@ -943,11 +998,11 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       </span>
                       <span
                         className={cx(
-                          "rounded px-1.5 py-0.5 text-[10px] font-bold",
-                          rel.rx ? "bg-pe-coral-soft text-pe-danger" : "bg-pe-teal-soft text-pe-teal",
+                          "rounded px-1.5 py-0.5 text-xs font-bold",
+                          rel.rx ? "bg-pe-danger-soft text-pe-danger" : "bg-pe-teal-soft text-pe-teal",
                         )}
                       >
-                        {rel.rx ? "Rx" : "OTC"}
+                        {rel.rx ? "Kê đơn" : "Không kê đơn"}
                       </span>
                     </div>
                   </Link>
@@ -960,8 +1015,8 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
         {/* Cột phải sticky: Gửi đơn, Tư vấn dược sĩ/AI & Gợi ý danh mục */}
         <aside className="flex flex-col gap-4 lg:sticky lg:top-32">
           {/* Card gửi đơn viền đứt nét */}
-          <div className="rounded-card border border-dashed border-pe-teal/55 bg-pe-sky-soft/80 p-5">
-            <p className="text-[11px] font-bold tracking-wider text-pe-teal uppercase">
+          <div className="rounded-card border border-dashed border-pe-teal/55 bg-pe-tint/80 p-5">
+            <p className="text-xs font-bold tracking-wider text-pe-teal uppercase">
               Đặt qua đơn bác sĩ
             </p>
             <h2 className="mt-1.5 text-base font-bold text-pe-ink">
@@ -970,11 +1025,11 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
             <p className="mt-1 text-xs leading-5 text-pe-muted">
               Tải ảnh đơn (JPEG/PNG) để dược sĩ kiểm tra và xác nhận số lượng được phép mua.
             </p>
-            <Link href="/gui-don" className="btn btn-primary mt-4 h-10 w-full justify-center text-sm">
+            <Link href="/submit-prescription" className="btn btn-primary mt-4 h-10 w-full justify-center text-sm">
               <FileUp aria-hidden className="size-4" /> Gửi ảnh đơn thuốc
             </Link>
             <Link
-              href="/vi-don"
+              href="/prescriptions"
               className="mt-2.5 block text-center text-xs font-semibold text-pe-teal hover:underline"
             >
               Xem ví đơn của tôi
@@ -988,12 +1043,13 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                 <h2 className="text-sm font-bold leading-5 text-pe-ink">
                   Cần tư vấn về {item.name}?
                 </h2>
-                <Link
-                  href="/tu-van"
+                <button
+                  type="button"
+                  onClick={requestOpenConsultation}
                   className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-pe-teal hover:underline"
                 >
                   Gặp dược sĩ <ChevronRight aria-hidden className="size-3.5" />
-                </Link>
+                </button>
               </div>
               <SafeImage
                 src={images.pharmacist_avatar}
@@ -1034,7 +1090,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       <strong className="block truncate text-xs font-bold text-pe-ink">
                         {cat.label}
                       </strong>
-                      <span className="block truncate text-[11px] text-pe-muted">{cat.sub}</span>
+                      <span className="block truncate text-xs text-pe-muted">{cat.sub}</span>
                     </span>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-pe-teal" />
                   </Link>

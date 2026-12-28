@@ -10,7 +10,7 @@ import { PHARMACIES } from "@/mocks";
 import { useStore } from "@/store";
 import { money, searchMedicines } from "@/lib/utils";
 
-export const BRANCH_CHANGE_EVENT = "tram-thuoc:branch-change";
+export const BRANCH_CHANGE_EVENT = "pharmacy:branch-change";
 
 export function dispatchBranchChange(branchId: string) {
   if (typeof window !== "undefined") {
@@ -63,7 +63,7 @@ export function PharmacyHub() {
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFocused(false);
-    const target = trimmed ? `/tra-cuu?q=${encodeURIComponent(trimmed)}` : "/tra-cuu";
+    const target = trimmed ? `/medicines?q=${encodeURIComponent(trimmed)}` : "/medicines";
     router.push(target);
   }
 
@@ -118,7 +118,7 @@ export function PharmacyHub() {
                   return (
                     <li key={med.slug}>
                       <Link
-                        href={`/tra-cuu/${med.slug}`}
+                        href={`/medicines/${med.slug}`}
                         onClick={() => setFocused(false)}
                         className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-pe-teal-soft"
                       >
@@ -139,7 +139,7 @@ export function PharmacyHub() {
                 })}
                 <li>
                   <Link
-                    href={`/tra-cuu?q=${encodeURIComponent(trimmed)}`}
+                    href={`/medicines?q=${encodeURIComponent(trimmed)}`}
                     onClick={() => setFocused(false)}
                     className="block px-4 py-2.5 text-center text-sm font-semibold text-pe-teal hover:bg-pe-teal-soft"
                   >
@@ -185,7 +185,7 @@ export function PharmacyHub() {
             Trợ lý hỏi đáp AI
           </button>
           <Link
-            href="/gui-don"
+            href="/submit-prescription"
             className="flex min-h-12 items-center justify-center gap-2.5 rounded-field border border-pe-border bg-white px-4 py-2.5 text-sm font-semibold text-pe-ink transition-colors hover:border-pe-teal hover:bg-pe-teal-soft hover:text-pe-teal"
           >
             <FileUp aria-hidden className="size-5 text-pe-teal" strokeWidth={1.75} />
@@ -207,7 +207,7 @@ export function PharmacyHub() {
           ].map((kw) => (
             <Link
               key={kw}
-              href={`/tra-cuu?q=${encodeURIComponent(kw)}`}
+              href={`/medicines?q=${encodeURIComponent(kw)}`}
               className="rounded-full bg-pe-surface px-2.5 py-1 font-medium text-pe-ink transition-colors hover:bg-pe-teal-soft hover:text-pe-teal"
             >
               {kw}

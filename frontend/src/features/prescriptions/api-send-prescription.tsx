@@ -199,7 +199,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
           <strong>Chờ duyệt</strong>. Thuốc kê đơn chỉ đặt được sau khi dược sĩ duyệt.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/vi-don" className="btn btn-teal">
+          <Link href="/prescriptions" className="btn btn-teal">
             Xem ví đơn thuốc
           </Link>
           <button
@@ -306,7 +306,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
               <li>Thuốc kê đơn cần đơn bác sĩ còn hạn 5 ngày và nhận tại nhà thuốc.</li>
             </ul>
             <div className="border-t border-pe-border pt-3">
-              <Link href="/vi-don" className="text-sm font-semibold text-pe-teal hover:underline">
+              <Link href="/prescriptions" className="text-sm font-semibold text-pe-teal hover:underline">
                 Xem lại đơn đã gửi trong Ví đơn thuốc &rarr;
               </Link>
             </div>

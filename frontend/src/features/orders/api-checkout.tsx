@@ -259,7 +259,7 @@ export function ApiCheckout({
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/60 px-4 py-3 text-center text-[11px]">
+          <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/60 px-4 py-3 text-center text-xs">
             {steps.map((label, idx) => (
               <div key={label} className="flex flex-col items-center gap-1">
                 <span
@@ -325,7 +325,7 @@ export function ApiCheckout({
             )}
             <div className="flex items-baseline justify-between gap-4 bg-pe-teal-soft/60 px-4 py-3.5">
               <dt className="font-bold text-pe-teal-dark">Tổng tiền (backend tính)</dt>
-              <dd className="text-2xl font-extrabold text-pe-teal tabular-nums">
+              <dd className="text-2xl font-bold text-pe-teal tabular-nums">
                 {money(Number(orderResult.total))}
               </dd>
             </div>
@@ -333,7 +333,7 @@ export function ApiCheckout({
 
           <div className="flex flex-wrap gap-3">
             <Link
-              href="/don-cua-toi"
+              href="/orders"
               className="btn btn-primary h-11 rounded-full px-6 text-sm font-bold"
             >
               Xem đơn của tôi <ArrowRight aria-hidden className="size-4" />
@@ -384,10 +384,10 @@ export function ApiCheckout({
         <Empty title="Chưa có đơn nào đã được dược sĩ duyệt">
           <p>Mọi lượt đặt thuốc đều phải trỏ về một đơn bác sĩ hoặc phiếu tư vấn đã duyệt (luật L1).</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <Link href="/gui-don" className="btn btn-primary rounded-full px-6">
+            <Link href="/submit-prescription" className="btn btn-primary rounded-full px-6">
               Gửi đơn thuốc
             </Link>
-            <Link href="/vi-don" className="btn btn-outline rounded-full px-5">
+            <Link href="/prescriptions" className="btn btn-outline rounded-full px-5">
               Xem ví đơn thuốc
             </Link>
           </div>
@@ -490,7 +490,7 @@ export function ApiCheckout({
                           <p className="mt-0.5 text-xs text-pe-muted">
                             {line.usage || "Dùng theo đơn bác sĩ"}
                           </p>
-                          <span className="mt-1.5 inline-block rounded bg-pe-teal-soft px-2 py-0.5 text-[11px] font-semibold text-pe-teal">
+                          <span className="mt-1.5 inline-block rounded bg-pe-teal-soft px-2 py-0.5 text-xs font-semibold text-pe-teal">
                             Duyệt tối đa: {line.approvedQuantity}
                           </span>
                         </div>
@@ -674,7 +674,7 @@ export function ApiCheckout({
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-bold text-pe-ink">{opt.title}</span>
-                      <span className="block text-[11px] text-pe-muted">{opt.desc}</span>
+                      <span className="block text-xs text-pe-muted">{opt.desc}</span>
                     </span>
                   </button>
                 );

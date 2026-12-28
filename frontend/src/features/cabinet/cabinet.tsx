@@ -19,7 +19,7 @@ export function Cabinet() {
     left: "10",
     perDay: "0",
     expiry: "2027-12-31",
-    status: "du-tru" as CabinetItem["status"],
+    status: "reserve" as CabinetItem["status"],
   });
   const dup = duplicateIngredients(cabinet);
   const formDup = duplicateIngredients([...cabinet, form]).filter((d) =>
@@ -60,7 +60,7 @@ export function Cabinet() {
             const exp = daysFromToday(c.expiry);
             const allergy = allergyHits(c.slug, PROFILE.allergies);
             return (
-              <Card key={c.id} className="flex gap-4 !p-4">
+              <Card key={c.id} className="flex gap-4 p-4!">
                 <SafeImage src={images.product_placeholder} alt="" className="size-24" sizes="96px" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -79,7 +79,7 @@ export function Cabinet() {
                   <p className="text-pe-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
                   <p>
                     Còn {c.left} {med.unit}
-                    {c.perDay > 0 && c.status === "dang-dung"
+                    {c.perDay > 0 && c.status === "in_use"
                       ? `, đủ ${Math.floor(c.left / c.perDay)} ngày`
                       : ""}
                   </p>
@@ -100,13 +100,13 @@ export function Cabinet() {
                         patch((s) => ({
                           cabinet: s.cabinet.map((x) =>
                             x.id === c.id
-                              ? { ...x, status: status === "dang-dung" ? "du-tru" : "dang-dung" }
+                              ? { ...x, status: status === "in_use" ? "reserve" : "in_use" }
                               : x,
                           ),
                         }))
                       }
                     >
-                      {status === "dang-dung" ? (
+                      {status === "in_use" ? (
                         <>
                           <Pause aria-hidden className="size-5" /> Chuyển sang dự trữ
                         </>
@@ -192,8 +192,8 @@ export function Cabinet() {
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value as CabinetItem["status"] })}
                 >
-                  <option value="du-tru">Dự trữ</option>
-                  <option value="dang-dung">Đang dùng</option>
+                  <option value="reserve">Dự trữ</option>
+                  <option value="in_use">Đang dùng</option>
                 </select>
               </Field>
             </div>
@@ -231,8 +231,8 @@ export function Cabinet() {
         </div>
       )}
       <div className="grid gap-10">
-        {section("dang-dung", "Đang dùng")}
-        {section("du-tru", "Dự trữ")}
+        {section("in_use", "Đang dùng")}
+        {section("reserve", "Dự trữ")}
       </div>
     </>
   );

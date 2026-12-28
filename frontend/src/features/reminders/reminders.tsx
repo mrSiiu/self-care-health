@@ -21,7 +21,7 @@ export function Reminders() {
   const update = (id: string, p: Partial<Reminder>) =>
     patch((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
   const slugs = [...new Set(cabinet.map((c) => c.slug))];
-  const done = list.filter((r) => r.on && r.today === "da-uong").length;
+  const done = list.filter((r) => r.on && r.today === "taken").length;
   const on = list.filter((r) => r.on).length;
 
   function add(e: React.FormEvent) {
@@ -35,7 +35,7 @@ export function Reminders() {
           time: form.time,
           usage: form.usage.trim(),
           on: true,
-          today: "cho",
+          today: "pending",
         },
       ],
     }));
@@ -86,17 +86,17 @@ export function Reminders() {
                       <p>{r.usage}</p>
                       {r.on && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
-                          {r.today === "cho" ? (
+                          {r.today === "pending" ? (
                             <>
                               <button
                                 className="btn btn-teal"
-                                onClick={() => update(r.id, { today: "da-uong" })}
+                                onClick={() => update(r.id, { today: "taken" })}
                               >
                                 <Check aria-hidden className="size-5" /> Đã uống
                               </button>
                               <button
                                 className="btn btn-quiet"
-                                onClick={() => update(r.id, { today: "bo-qua" })}
+                                onClick={() => update(r.id, { today: "skipped" })}
                               >
                                 Bỏ qua lần này
                               </button>
@@ -104,14 +104,14 @@ export function Reminders() {
                           ) : (
                             <>
                               <Badge
-                                tone={r.today === "da-uong" ? "teal" : "gray"}
-                                icon={r.today === "da-uong" ? Check : undefined}
+                                tone={r.today === "taken" ? "teal" : "gray"}
+                                icon={r.today === "taken" ? Check : undefined}
                               >
-                                {r.today === "da-uong" ? "Đã uống" : "Đã bỏ qua"}
+                                {r.today === "taken" ? "Đã uống" : "Đã bỏ qua"}
                               </Badge>
                               <button
                                 className="btn btn-quiet"
-                                onClick={() => update(r.id, { today: "cho" })}
+                                onClick={() => update(r.id, { today: "pending" })}
                               >
                                 <Undo2 aria-hidden className="size-5" /> Hoàn tác
                               </button>

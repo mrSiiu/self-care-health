@@ -26,7 +26,16 @@ import cat_vitamin from "./cat_vitamin.webp";
 import doctor_avatar from "./doctor_avatar.webp";
 import hero_room from "./hero_room.webp";
 import landing_branch_banner from "./landing_branch_banner.webp";
+import landing_campaign_care from "./landing_campaign_care.webp";
+import landing_campaign_delivery from "./landing_campaign_delivery.webp";
+import landing_campaign_member from "./landing_campaign_member.webp";
+import landing_campaign_wide from "./landing_campaign_wide.webp";
+import landing_featured_banner from "./landing_featured_banner.webp";
+import landing_flashsale_header from "./landing_flashsale_header.webp";
 import landing_hero_banner from "./landing_hero_banner.webp";
+import landing_mega_delivery from "./landing_mega_delivery.webp";
+import landing_mega_festival from "./landing_mega_festival.webp";
+import landing_mega_rx from "./landing_mega_rx.webp";
 import landing_promo_ai from "./landing_promo_ai.webp";
 import landing_promo_rx from "./landing_promo_rx.webp";
 import pharmacist_avatar from "./pharmacist_avatar.webp";
@@ -73,7 +82,16 @@ export const images = {
   doctor_avatar,
   hero_room,
   landing_branch_banner,
+  landing_campaign_care,
+  landing_campaign_delivery,
+  landing_campaign_member,
+  landing_campaign_wide,
+  landing_featured_banner,
+  landing_flashsale_header,
   landing_hero_banner,
+  landing_mega_delivery,
+  landing_mega_festival,
+  landing_mega_rx,
   landing_promo_ai,
   landing_promo_rx,
   pharmacist_avatar,

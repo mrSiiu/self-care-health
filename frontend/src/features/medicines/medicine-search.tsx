@@ -38,7 +38,7 @@ const QUICK_CATEGORIES = [
   { label: "Cảm cúm, sổ mũi", q: "Loratadine", img: images.cat_cold_flu },
   { label: "Tiêu hóa, dạ dày", q: "Omeprazole", img: images.cat_digestive },
   { label: "Dị ứng", q: "Cetirizine", img: images.cat_allergy },
-  { label: "Kháng sinh (Rx)", q: "Amoxicillin", img: images.cat_antibiotic },
+  { label: "Kháng sinh", q: "Amoxicillin", img: images.cat_antibiotic },
   { label: "Mắt, mũi, họng", q: "Natri clorid", img: images.cat_eye_nose },
 ];
 
@@ -214,8 +214,8 @@ export function MedicineSearch({
           {(
             [
               ["all", "Tất cả thuốc"],
-              ["otc", "Không kê đơn (OTC)"],
-              ["rx", "Thuốc kê đơn (Rx)"],
+              ["otc", "Không kê đơn"],
+              ["rx", "Thuốc kê đơn"],
             ] as const
           ).map(([id, label]) => (
             <label
@@ -230,7 +230,7 @@ export function MedicineSearch({
                   setKind(id);
                   setApiPage(0);
                 }}
-                className="size-4 accent-[#10847e]"
+                className="size-4 accent-pe-teal"
               />
               <span className={cx(kind === id && "font-semibold text-pe-teal")}>{label}</span>
             </label>
@@ -330,7 +330,7 @@ export function MedicineSearch({
                 name="filter-form"
                 checked={formFilter === f.id}
                 onChange={() => setFormFilter(f.id)}
-                className="size-4 accent-[#10847e]"
+                className="size-4 accent-pe-teal"
               />
               <span className={cx(formFilter === f.id && "font-semibold text-pe-teal")}>{f.label}</span>
             </label>
@@ -527,7 +527,7 @@ export function MedicineSearch({
 
               {apiList.length > 0 ? (
                 <>
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
                     {apiList.map((med) => {
                       const packshot = packshotForMedicine(
                         med.prescription ? "Thuốc kê đơn" : null,
@@ -537,11 +537,11 @@ export function MedicineSearch({
                       return (
                         <article
                           key={med.id}
-                          className="group flex flex-col overflow-hidden rounded-card border border-pe-border bg-white p-3.5 shadow-card transition-colors hover:border-pe-teal"
+                          className="group flex flex-col overflow-hidden rounded-card border border-pe-border bg-white p-3 shadow-card transition-colors hover:border-pe-teal sm:p-4"
                         >
                           <Link
-                            href={`/tra-cuu/${med.slug}`}
-                            className="relative block aspect-[4/3] overflow-hidden rounded-xl border border-pe-border/60 bg-pe-surface"
+                            href={`/medicines/${med.slug}`}
+                            className="relative block aspect-[16/10] overflow-hidden rounded-xl border border-pe-border/60 bg-white"
                           >
                             <SafeImage
                               src={packshot}
@@ -556,31 +556,40 @@ export function MedicineSearch({
                             </span>
                           </Link>
                           <div className="mt-3 flex flex-1 flex-col">
-                            <h3 className="line-clamp-2 min-h-[42px] text-[15px] leading-snug font-bold text-pe-ink">
-                              <Link href={`/tra-cuu/${med.slug}`} className="hover:text-pe-teal hover:underline">
+                            <h3 className="line-clamp-2 min-h-[44px] text-[15px] leading-[1.4] font-medium text-pe-ink sm:text-base">
+                              <Link href={`/medicines/${med.slug}`} className="hover:text-pe-teal hover:underline">
                                 {med.name}
                               </Link>
                             </h3>
-                            <p className="mt-1.5 text-lg font-bold text-pe-teal tabular-nums">
-                              {money(Number(med.price))}
-                            </p>
+                            {med.prescription ? (
+                              <p className="mt-1.5 text-sm leading-[1.3] font-semibold text-pe-amber">
+                                Cần tư vấn dược sĩ
+                              </p>
+                            ) : (
+                              <p className="mt-1.5 text-lg leading-[1.2] font-bold text-pe-ink tabular-nums sm:text-xl">
+                                {money(Number(med.price))}
+                              </p>
+                            )}
                             <div className="mt-1.5 mb-3.5 flex flex-wrap items-center gap-1.5">
                               {med.packageSize && (
-                                <span className="rounded-md bg-pe-surface px-2.5 py-0.5 text-xs font-medium text-pe-muted">
+                                <span className="rounded-md bg-pe-surface px-2.5 py-0.5 text-xs leading-[1.3] font-medium text-pe-muted">
                                   {med.packageSize}
                                 </span>
                               )}
                               {med.registrationNumber && (
-                                <span className="truncate text-[11px] text-pe-muted">
+                                <span className="truncate text-xs leading-[1.3] text-pe-muted">
                                   SĐK: {med.registrationNumber}
                                 </span>
                               )}
                             </div>
                             <Link
-                              href={`/tra-cuu/${med.slug}`}
-                              className="btn btn-primary mt-auto min-h-10 w-full justify-center rounded-full text-sm"
+                              href={med.prescription ? "/submit-prescription" : `/medicines/${med.slug}`}
+                              className={cx(
+                                "btn mt-auto min-h-11 w-full justify-center rounded-full text-[15px] leading-[1.2] font-semibold",
+                                med.prescription ? "btn-prescription" : "btn-primary",
+                              )}
                             >
-                              Xem &amp; đặt thuốc
+                              {med.prescription ? "Gửi đơn thuốc" : "Chọn mua"}
                             </Link>
                           </div>
                         </article>

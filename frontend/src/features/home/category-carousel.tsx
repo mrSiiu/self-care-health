@@ -24,11 +24,12 @@ interface CategoryTile {
   sub: string;
   href: string;
   image: StaticImageData;
+  tag?: string;
+  tagTone?: "teal" | "amber" | "coral";
 }
 
 /**
- * Lưới 6×2 "Danh mục nổi bật" lấy cảm hứng từ bố cục Long Châu,
- * sử dụng ảnh chụp thuốc thật .webp và đếm số sản phẩm thực tế từ danh mục hiện có.
+ * 6×2 "Danh mục nổi bật" grid using real WebP product packshots and live catalog counts.
  */
 export function CategoryCarousel() {
   const { visibleMedicines } = useStore();
@@ -45,41 +46,53 @@ export function CategoryCarousel() {
       key: `group-${group}`,
       label: group,
       sub: `${count} sản phẩm`,
-      href: `/tra-cuu?nhom=${encodeURIComponent(group)}`,
+      href: `/medicines?category=${encodeURIComponent(group)}`,
       image: GROUP_IMAGES[group] ?? images.cat_otc,
     })),
     {
       key: "shortcut-otc",
       label: "Không kê đơn",
       sub: `${otcCount} sản phẩm`,
-      href: "/tra-cuu?loai=otc",
+      href: "/medicines?type=otc",
       image: images.cat_otc,
+      tag: "Phổ biến",
+      tagTone: "teal",
     },
     {
       key: "shortcut-rx",
       label: "Thuốc kê đơn",
       sub: `${rxCount} sản phẩm`,
-      href: "/tra-cuu?loai=rx",
+      href: "/medicines?type=rx",
       image: images.cat_rx,
+      tag: "Kê đơn",
+      tagTone: "amber",
     },
     {
       key: "shortcut-reg",
       label: "Tra số đăng ký",
       sub: "Đối chiếu DAV",
-      href: "/kiem-tra-so-dang-ky",
+      href: "/registration-check",
       image: images.cat_reg_check,
     },
     {
       key: "shortcut-send-rx",
       label: "Gửi đơn thuốc",
       sub: "Dược sĩ duyệt",
-      href: "/gui-don",
+      href: "/submit-prescription",
       image: images.landing_promo_rx,
+      tag: "Duyệt nhanh",
+      tagTone: "coral",
     },
   ];
 
+  const tagCls = {
+    teal: "bg-pe-teal text-white",
+    amber: "bg-pe-amber text-white",
+    coral: "bg-pe-danger text-white",
+  };
+
   return (
-    <section className="bg-pe-surface py-10 sm:py-12">
+    <section className="bg-transparent py-10 sm:py-12">
       <div className={container}>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -89,33 +102,46 @@ export function CategoryCarousel() {
             <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Danh mục nổi bật</h2>
           </div>
           <Link
-            href="/tra-cuu"
+            href="/medicines"
             className="inline-flex items-center gap-0.5 text-sm font-semibold text-pe-teal hover:underline"
           >
             Xem tất cả <ChevronRight aria-hidden className="size-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {tiles.map((tile) => (
             <Link
               key={tile.key}
               href={tile.href}
-              className="group flex flex-col items-center rounded-2xl border border-pe-border bg-white p-4 text-center shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-pe-teal hover:shadow-elevated"
+              className="group relative flex flex-col items-center rounded-2xl border border-pe-border bg-white p-4 pt-5 text-center shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-pe-teal hover:shadow-elevated"
             >
-              <span className="relative size-16 overflow-hidden rounded-xl border border-pe-border/60 bg-pe-surface">
+              {tile.tag && tile.tagTone && (
+                <span
+                  className={`absolute top-2.5 right-2.5 rounded-full px-2 py-0.5 text-xs font-bold shadow-xs ${tagCls[tile.tagTone]}`}
+                >
+                  {tile.tag}
+                </span>
+              )}
+              <span className="relative size-18 overflow-hidden rounded-2xl bg-gradient-to-b from-pe-teal-soft/50 to-pe-surface ring-1 ring-pe-border/70 transition-all duration-200 group-hover:ring-pe-teal/40">
                 <Image
                   src={tile.image}
                   alt=""
-                  width={64}
-                  height={64}
-                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  width={72}
+                  height={72}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
                 />
               </span>
               <span className="mt-3 line-clamp-1 text-sm font-bold text-pe-ink group-hover:text-pe-teal">
                 {tile.label}
               </span>
-              <span className="mt-0.5 text-xs text-pe-muted">{tile.sub}</span>
+              <span className="mt-0.5 inline-flex items-center gap-0.5 text-xs text-pe-muted group-hover:text-pe-teal-dark">
+                <span>{tile.sub}</span>
+                <ChevronRight
+                  aria-hidden
+                  className="size-3 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+                />
+              </span>
             </Link>
           ))}
         </div>

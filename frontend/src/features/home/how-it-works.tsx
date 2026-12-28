@@ -32,7 +32,7 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section className="border-y border-pe-border bg-white py-14 sm:py-20">
+    <section className="bg-gradient-to-b from-transparent via-white/65 to-transparent py-14 sm:py-20">
       <div className={container}>
         <h2 className="max-w-2xl text-2xl leading-tight font-bold text-pe-ink sm:text-4xl">
           Từ tờ đơn trên bàn đến viên thuốc đúng giờ

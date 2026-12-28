@@ -207,7 +207,7 @@ function DemoSendPrescription() {
           duyệt.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/vi-don" className="btn btn-teal">
+          <Link href="/prescriptions" className="btn btn-teal">
             Xem ví đơn thuốc
           </Link>
           <button
@@ -307,7 +307,7 @@ function DemoSendPrescription() {
               <li>Thấy đủ tên bác sĩ, ngày kê và mọi dòng thuốc.</li>
               <li>Đơn viết tay khó đọc thì bạn nhập lại bằng tay.</li>
             </ul>
-            <Link href="/vi-don" className="inline-block text-sm font-semibold text-pe-teal hover:underline">
+            <Link href="/prescriptions" className="inline-block text-sm font-semibold text-pe-teal hover:underline">
               Xem ví đơn thuốc &rarr;
             </Link>
           </Card>

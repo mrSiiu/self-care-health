@@ -116,7 +116,7 @@ function DemoCart() {
 
   const handlePlace = (method: Order["method"]) => {
     const place =
-      method === "giu"
+      method === "pickup"
         ? shop!.name
         : [address.trim(), recipientName.trim() ? `Người nhận: ${recipientName.trim()}` : ""]
             .filter(Boolean)
@@ -129,7 +129,7 @@ function DemoCart() {
 
   const renderLines = (list: CartItem[]) => (
     <div>
-      <div className="hidden grid-cols-[minmax(0,1fr)_105px_124px_110px_40px] items-center gap-3 border-b border-pe-border pb-2.5 text-[11px] font-bold tracking-wider text-pe-muted uppercase md:grid">
+      <div className="hidden grid-cols-[minmax(0,1fr)_105px_124px_110px_40px] items-center gap-3 border-b border-pe-border pb-2.5 text-xs font-bold tracking-wider text-pe-muted uppercase md:grid">
         <span>Sản phẩm</span>
         <span className="text-right">Đơn giá</span>
         <span className="text-center">Số lượng</span>
@@ -148,7 +148,7 @@ function DemoCart() {
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <Link
-                  href={`/tra-cuu/${med.slug}`}
+                  href={`/medicines/${med.slug}`}
                   className="size-16 shrink-0 overflow-hidden rounded-xl border border-pe-border/70 bg-pe-surface"
                 >
                   <SafeImage
@@ -162,7 +162,7 @@ function DemoCart() {
                 </Link>
                 <div className="min-w-0 flex-1">
                   <Link
-                    href={`/tra-cuu/${med.slug}`}
+                    href={`/medicines/${med.slug}`}
                     className="line-clamp-2 text-sm font-bold leading-snug text-pe-ink hover:text-pe-teal hover:underline"
                   >
                     {med.name}
@@ -170,7 +170,7 @@ function DemoCart() {
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <RxBadge rx={med.rx} />
                     {rxId && (
-                      <span className="rounded bg-pe-surface px-1.5 py-0.5 text-[10px] font-semibold text-pe-muted">
+                      <span className="rounded bg-pe-surface px-1.5 py-0.5 text-xs font-semibold text-pe-muted">
                         Theo đơn {rxId}
                       </span>
                     )}
@@ -206,12 +206,12 @@ function DemoCart() {
                     <Plus aria-hidden className="size-3.5" />
                   </button>
                 </div>
-                <span className="hidden text-[11px] text-pe-muted md:block">Tối đa {max}</span>
+                <span className="hidden text-xs text-pe-muted md:block">Tối đa {max}</span>
               </div>
 
               <div className="flex items-center justify-between md:block md:text-right">
                 <span className="text-xs text-pe-muted md:hidden">Thành tiền</span>
-                <span className="text-sm font-extrabold text-pe-teal tabular-nums">
+                <span className="text-sm font-bold text-pe-teal tabular-nums">
                   {money(i.qty * med.price)}
                 </span>
               </div>
@@ -221,7 +221,7 @@ function DemoCart() {
                   type="button"
                   aria-label={`Xóa ${med.name}`}
                   onClick={() => setQty(i.slug, 0)}
-                  className="grid size-9 place-items-center rounded-full text-pe-muted transition-colors hover:bg-pe-coral-soft hover:text-pe-danger"
+                  className="grid size-9 place-items-center rounded-full text-pe-muted transition-colors hover:bg-pe-danger-soft hover:text-pe-danger"
                 >
                   <Trash2 aria-hidden className="size-4" />
                 </button>
@@ -242,7 +242,7 @@ function DemoCart() {
             Các sản phẩm thuộc đơn bác sĩ / phiếu dược sĩ còn hạn trong tài khoản mẫu của bạn.
           </p>
         </div>
-        <Link href="/tra-cuu" className="text-xs font-semibold text-pe-teal hover:underline">
+        <Link href="/medicines" className="text-xs font-semibold text-pe-teal hover:underline">
           Xem toàn bộ danh mục &rarr;
         </Link>
       </div>
@@ -264,16 +264,16 @@ function DemoCart() {
             </div>
             <div className="min-w-0 flex-1">
               <Link
-                href={`/tra-cuu/${med.slug}`}
+                href={`/medicines/${med.slug}`}
                 className="line-clamp-1 text-sm font-bold text-pe-ink hover:text-pe-teal"
               >
                 {med.name}
               </Link>
-              <p className="text-xs font-extrabold text-pe-teal tabular-nums">{money(med.price)}</p>
+              <p className="text-xs font-bold text-pe-teal tabular-nums">{money(med.price)}</p>
               <button
                 type="button"
                 onClick={() => addToCart(med.slug)}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-pe-teal/40 bg-white px-2.5 py-0.5 text-[11px] font-bold text-pe-teal transition-colors hover:bg-pe-teal hover:text-white"
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-pe-teal/40 bg-white px-2.5 py-0.5 text-xs font-bold text-pe-teal transition-colors hover:bg-pe-teal hover:text-white"
               >
                 <Plus aria-hidden className="size-3" /> Thêm vào giỏ
               </button>
@@ -320,7 +320,7 @@ function DemoCart() {
                 0,
               );
               const steps =
-                o.method === "giao"
+                o.method === "delivery"
                   ? ["Đã tiếp nhận", "Đang chuẩn bị", "Đang giao", "Hoàn tất"]
                   : ["Đã tiếp nhận", "Đang chuẩn bị", "Sẵn sàng nhận", "Hoàn tất"];
               return (
@@ -332,7 +332,7 @@ function DemoCart() {
                     <div className="flex flex-wrap items-center gap-2">
                       <strong className="text-pe-ink">Mã đơn: {o.id}</strong>
                       <Badge tone="teal">
-                        {o.method === "giao" ? "Giao tận nơi" : "Giữ tại quầy"}
+                        {o.method === "delivery" ? "Giao tận nơi" : "Giữ tại quầy"}
                       </Badge>
                       <span className="text-xs text-pe-muted">
                         Đơn thuốc: {o.prescriptionId} · {dmy(o.createdAt)}
@@ -342,7 +342,7 @@ function DemoCart() {
                   </div>
 
                   {/* Thanh tiến trình trạng thái */}
-                  <div className="grid grid-cols-4 gap-2 border-b border-pe-border px-4 py-3 text-center text-[11px]">
+                  <div className="grid grid-cols-4 gap-2 border-b border-pe-border px-4 py-3 text-center text-xs">
                     {steps.map((label, idx) => (
                       <div key={label} className="flex flex-col items-center gap-1">
                         <span
@@ -393,7 +393,7 @@ function DemoCart() {
                   </ul>
 
                   <div className="border-t border-pe-border bg-pe-surface/50 px-4 py-2.5 text-xs text-pe-muted">
-                    {o.method === "giao" ? "Giao đến" : "Nhận & thanh toán tại quầy"}:{" "}
+                    {o.method === "delivery" ? "Giao đến" : "Nhận & thanh toán tại quầy"}:{" "}
                     <strong className="text-pe-ink">{o.place}</strong>
                   </div>
                 </div>
@@ -403,20 +403,20 @@ function DemoCart() {
 
           <div className="flex items-center justify-between rounded-xl bg-pe-teal-soft/70 px-5 py-3.5">
             <span className="text-sm font-semibold text-pe-teal-dark">Tổng giá trị đơn hàng</span>
-            <strong className="text-2xl font-extrabold text-pe-teal tabular-nums">
+            <strong className="text-2xl font-bold text-pe-teal tabular-nums">
               {money(grandTotal)}
             </strong>
           </div>
 
           <div className="flex flex-wrap gap-3">
             <Link
-              href="/don-cua-toi"
+              href="/orders"
               className="btn btn-primary h-11 rounded-full px-6 text-sm font-bold"
             >
               Theo dõi đơn hàng <ArrowRight aria-hidden className="size-4" />
             </Link>
             <Link
-              href="/tra-cuu"
+              href="/medicines"
               className="btn btn-outline h-11 rounded-full px-6 text-sm font-bold"
             >
               Tiếp tục mua thuốc
@@ -448,7 +448,7 @@ function DemoCart() {
       {placedOrders.length > 0 && (
         <Notice tone="teal" title="Đã ghi nhận đơn vừa đặt">
           Bạn vẫn còn món khác trong giỏ hàng bên dưới. Xem đơn đã tạo tại{" "}
-          <Link href="/don-cua-toi" className="link">
+          <Link href="/orders" className="link">
             Đơn của tôi
           </Link>
           .
@@ -460,10 +460,10 @@ function DemoCart() {
           <Empty title="Giỏ hàng đang trống">
             <p>Hãy thêm thuốc đã được duyệt hoặc gửi đơn bác sĩ để bắt đầu đặt thuốc.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
-              <Link href="/tra-cuu" className="btn btn-primary rounded-full px-6">
+              <Link href="/medicines" className="btn btn-primary rounded-full px-6">
                 <ShoppingCart aria-hidden className="size-4" /> Tra cứu thuốc
               </Link>
-              <Link href="/gui-don" className="btn btn-outline rounded-full px-5">
+              <Link href="/submit-prescription" className="btn btn-outline rounded-full px-5">
                 Gửi đơn thuốc
               </Link>
             </div>
@@ -514,7 +514,7 @@ function DemoCart() {
             {rx.length > 0 && (
               <Card className="space-y-5">
                 <div className="flex items-center gap-3 border-b border-pe-border pb-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pe-coral-soft text-pe-danger">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pe-danger-soft text-pe-danger">
                     <Store aria-hidden className="size-5" />
                   </span>
                   <div>
@@ -685,20 +685,20 @@ function DemoCart() {
                 <span>Phí vận chuyển</span>
                 <strong className="text-pe-success">0đ</strong>
               </div>
-              <p className="text-[11px] text-pe-muted">
+              <p className="text-xs text-pe-muted">
                 {otc.length > 0
                   ? "Miễn phí giao chuẩn (minh họa). Nhận tại quầy: 0đ."
                   : "Nhận trực tiếp tại nhà thuốc: 0đ."}
               </p>
               <div className="flex items-baseline justify-between border-t border-pe-border pt-3">
                 <strong className="text-sm text-pe-ink">Tổng thanh toán</strong>
-                <strong className="text-2xl font-extrabold text-pe-teal tabular-nums">
+                <strong className="text-2xl font-bold text-pe-teal tabular-nums">
                   {money(rxTotal + otcTotal)}
                 </strong>
               </div>
             </dl>
 
-            <div className="space-y-2 rounded-xl bg-pe-sky-soft p-3.5 text-xs text-pe-ink">
+            <div className="space-y-2 rounded-xl bg-pe-tint p-3.5 text-xs text-pe-ink">
               <div className="flex items-start gap-2">
                 <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-pe-teal" />
                 <span>Quyền mua &amp; số lượng tối đa được kiểm tra lại theo đơn đã duyệt.</span>
@@ -715,7 +715,7 @@ function DemoCart() {
                   type="button"
                   className="btn btn-primary h-12 w-full justify-center rounded-full text-[15px] font-bold"
                   disabled={!shop}
-                  onClick={() => handlePlace("giu")}
+                  onClick={() => handlePlace("pickup")}
                 >
                   Yêu cầu giữ thuốc kê đơn
                 </button>
@@ -729,7 +729,7 @@ function DemoCart() {
                       : "btn btn-primary h-12 w-full justify-center rounded-full text-[15px] font-bold"
                   }
                   disabled={!address.trim()}
-                  onClick={() => handlePlace("giao")}
+                  onClick={() => handlePlace("delivery")}
                 >
                   Đặt giao thuốc không kê đơn
                 </button>
@@ -737,7 +737,7 @@ function DemoCart() {
             </div>
 
             <Link
-              href="/tra-cuu"
+              href="/medicines"
               className="block text-center text-xs font-semibold text-pe-teal hover:underline"
             >
               &larr; Tiếp tục chọn thuốc

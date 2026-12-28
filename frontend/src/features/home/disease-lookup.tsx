@@ -116,7 +116,7 @@ const SEASONAL_CARDS: TopicCard[] = [
       "Chăm sóc mũi họng",
     ],
     icon: (
-      <span className="grid size-16 place-items-center rounded-2xl bg-white/90 text-[#1d63b8] shadow-card">
+      <span className="grid size-16 place-items-center rounded-2xl bg-white/90 text-pe-teal-dark shadow-card">
         <Wind aria-hidden className="size-8" />
       </span>
     ),
@@ -143,7 +143,7 @@ const TRUST_ITEMS = [
   { icon: ShieldCheck, title: "Thuốc rõ nguồn gốc", sub: "đối chiếu danh mục DAV" },
   { icon: ClipboardCheck, title: "Dược sĩ duyệt đơn", sub: "kiểm tra trước khi đặt" },
   { icon: PackageCheck, title: "Giữ tồn theo lô", sub: "minh bạch giá tại backend" },
-  { icon: Store, title: "Nhận quầy & giao OTC", sub: "đúng quy định kê đơn" },
+  { icon: Store, title: "Nhận quầy & giao tận nơi", sub: "đúng quy định kê đơn" },
 ];
 
 export function DiseaseLookupSection() {
@@ -151,7 +151,7 @@ export function DiseaseLookupSection() {
   const cards = tab === "audience" ? AUDIENCE_CARDS : SEASONAL_CARDS;
 
   return (
-    <section className="border-y border-pe-border bg-pe-sky-soft/50 py-12 sm:py-16">
+    <section className="border-y border-pe-border bg-pe-tint/50 py-12 sm:py-16">
       <div className={container}>
         {/* Header mục "Bệnh | Xem tất cả >" */}
         <div className="flex flex-wrap items-center gap-3">
@@ -161,7 +161,7 @@ export function DiseaseLookupSection() {
           <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Bệnh</h2>
           <span aria-hidden className="h-4 w-px bg-pe-border-strong" />
           <Link
-            href="/benh"
+            href="/diseases"
             className="inline-flex items-center gap-0.5 text-sm font-semibold text-pe-teal hover:underline"
           >
             Xem tất cả <ChevronRight aria-hidden className="size-4" />
@@ -232,7 +232,7 @@ export function DiseaseLookupSection() {
                 </div>
               )}
 
-              <h3 className="mt-4 text-sm font-extrabold tracking-wide text-pe-ink uppercase">
+              <h3 className="mt-4 text-sm font-bold tracking-wide text-pe-ink uppercase">
                 {card.title}
               </h3>
 
@@ -252,7 +252,7 @@ export function DiseaseLookupSection() {
               </ul>
 
               <Link
-                href="/benh"
+                href="/diseases"
                 className="mt-5 inline-flex items-center gap-0.5 text-sm font-semibold text-pe-teal hover:underline"
               >
                 Tìm hiểu thêm <ChevronRight aria-hidden className="size-4" />

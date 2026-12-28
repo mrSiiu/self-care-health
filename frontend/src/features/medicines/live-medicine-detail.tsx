@@ -60,7 +60,7 @@ export function LiveMedicineDetail({ slug }: { slug: string }) {
     return (
       <Empty title="Không tìm thấy thuốc">
         <p>{error ?? "Sản phẩm không tồn tại trên máy chủ."}</p>
-        <Link href="/tra-cuu" className="btn btn-teal mt-4">
+        <Link href="/medicines" className="btn btn-teal mt-4">
           Quay lại tra cứu
         </Link>
       </Empty>

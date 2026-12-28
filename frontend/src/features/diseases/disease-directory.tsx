@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { images } from "@/assets/images";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Notice } from "@/components/ui";
@@ -18,6 +18,8 @@ import {
   X,
 } from "./disease-icons";
 import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
+import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cx } from "@/lib/utils";
 import {
   ALL_TOPICS,
@@ -70,6 +72,10 @@ export function DiseaseDirectory() {
       );
     });
   }, [trimmedQuery]);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(dialogRef, activeTopic !== null);
 
   useEffect(() => {
     if (!activeTopic) return;
@@ -172,7 +178,7 @@ export function DiseaseDirectory() {
         </section>
       )}
 
-      {/* PHẦN 1: CƠ THỂ NGƯỜI (3 cột giống Long Châu /benh) */}
+      {/* PHẦN 1: CƠ THỂ NGƯỜI (3 cột giống Long Châu /diseases) */}
       <section aria-labelledby="co-the-nguoi-heading">
         <div className="mb-4 flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-lg bg-pe-teal-soft text-pe-teal">
@@ -214,7 +220,7 @@ export function DiseaseDirectory() {
                 );
               })}
             </div>
-            <p className="mt-2 text-center text-[11px] text-pe-muted">
+            <p className="mt-2 text-center text-xs text-pe-muted">
               *Hình ảnh chỉ mang tính chất tham khảo. Bấm vào các chấm xanh để chọn vùng cơ thể.
             </p>
           </div>
@@ -455,12 +461,13 @@ export function DiseaseDirectory() {
           >
             <Bot aria-hidden className="size-4" /> Mở trợ lý AI
           </button>
-          <Link
-            href="/tu-van"
+          <button
+            type="button"
+            onClick={requestOpenConsultation}
             className="btn h-11 rounded-full border border-white/40 bg-white/10 px-5 text-sm font-semibold text-white hover:bg-white/20"
           >
             <Stethoscope aria-hidden className="size-4" /> Tư vấn dược sĩ
-          </Link>
+          </button>
         </div>
       </section>
 
@@ -477,7 +484,12 @@ export function DiseaseDirectory() {
             onClick={() => setActiveTopic(null)}
             className="absolute inset-0 bg-black/45 backdrop-blur-[1px]"
           />
-          <div className="relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-pe-border bg-white p-6 shadow-2xl">
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="document"
+            className="relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-pe-border bg-white p-6 shadow-2xl focus:outline-none"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap gap-1.5">
@@ -533,13 +545,16 @@ export function DiseaseDirectory() {
               >
                 <Bot aria-hidden className="size-4" /> Mở trợ lý hỏi đáp AI
               </button>
-              <Link
-                href="/tu-van"
-                onClick={() => setActiveTopic(null)}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTopic(null);
+                  requestOpenConsultation();
+                }}
                 className="btn btn-outline rounded-full px-5 text-sm"
               >
                 <Stethoscope aria-hidden className="size-4" /> Tư vấn dược sĩ
-              </Link>
+              </button>
             </div>
           </div>
         </div>

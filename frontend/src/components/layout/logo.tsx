@@ -5,7 +5,7 @@ import { cx } from "@/lib/utils";
 
 export function Logo({ light, note }: { light?: boolean; note?: string }) {
   return (
-    <Link href="/" className="inline-flex shrink-0 items-center gap-2.5">
+    <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5">
       <Image
         src={images.brand_logo}
         alt=""
@@ -13,15 +13,15 @@ export function Logo({ light, note }: { light?: boolean; note?: string }) {
         height={40}
         priority
         className={cx(
-          "size-10 shrink-0 rounded-xl object-cover shadow-card",
+          "size-10 shrink-0 rounded-xl object-cover shadow-card transition-transform duration-200 group-hover:scale-105",
           light && "ring-2 ring-white/85",
         )}
       />
       <span className="leading-none whitespace-nowrap">
         <span
           className={cx(
-            "block text-[11px] leading-tight font-medium italic",
-            light ? "text-white/80" : "text-pe-teal",
+            "block text-xs leading-tight font-semibold italic",
+            light ? "text-pe-tint" : "text-pe-cyan",
           )}
         >
           Chăm sóc xa nhà
@@ -34,7 +34,7 @@ export function Logo({ light, note }: { light?: boolean; note?: string }) {
         >
           Trạm Thuốc Xa Nhà
         </span>
-        {note && <span className="block text-[11px] leading-4 text-pe-amber xl:hidden">{note}</span>}
+        {note && <span className="block text-xs leading-4 text-pe-amber xl:hidden">{note}</span>}
       </span>
     </Link>
   );

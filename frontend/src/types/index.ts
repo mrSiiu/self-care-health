@@ -1,21 +1,21 @@
-export type Role = "nguoi-dung" | "duoc-si" | "bac-si" | "quan-tri";
+export type Role = "customer" | "pharmacist" | "doctor" | "admin";
 
 export interface Medicine {
   slug: string;
   name: string;
-  /** Hoạt chất, dùng để kiểm tra trùng và dị ứng */
+  /** Active ingredients, used for duplicate and allergy checks */
   ingredients: string[];
-  /** Tên quốc tế để in danh sách mang đi nước ngoài */
+  /** International name for printing travel medication lists */
   nameEn: string;
   form: string;
   group: string;
-  /** true: thuốc kê đơn */
+  /** true: prescription-only medicine */
   rx: boolean;
   regNo: string;
   maker: string;
   price: number;
   pack: string;
-  /** Số đơn vị (viên, gói, chai) trong một hộp */
+  /** Number of units (tablets, sachets, bottles) per pack */
   packCount: number;
   unit: string;
   uses: string;
@@ -30,17 +30,17 @@ export interface Pharmacy {
   distanceKm: number;
   hours: string;
   phone: string;
-  /** slug thuốc còn hàng */
+  /** Medicine slugs currently in stock */
   stock: string[];
 }
 
-export type RxStatus = "cho-duyet" | "da-duyet" | "can-bo-sung";
+export type RxStatus = "pending_review" | "approved" | "needs_revision";
 
 export interface RxLine {
   name: string;
   slug?: string;
   strength: string;
-  /** Chép nguyên văn từ đơn của bác sĩ */
+  /** Transcribed verbatim from the doctor's prescription */
   usage: string;
   qty: number;
   unit: string;
@@ -48,8 +48,8 @@ export interface RxLine {
 
 export interface Prescription {
   id: string;
-  /** Phiếu dược sĩ chỉ chứa thuốc không kê đơn (L2) */
-  kind: "don-bac-si" | "phieu-duoc-si";
+  /** Pharmacist consultation notes only contain OTC medicines (L2) */
+  kind: "doctor_prescription" | "pharmacist_note";
   patient: string;
   mine: boolean;
   allergies: string[];
@@ -60,11 +60,11 @@ export interface Prescription {
   status: RxStatus;
   lines: RxLine[];
   note?: string;
-  /** Mã ảnh trong kho ảnh đơn thuốc; bỏ trống thì dùng đơn mẫu */
+  /** Stored prescription image ID; falls back to sample image when omitted */
   imageId?: string;
 }
 
-export type OrderStatus = "dang-chuan-bi" | "san-sang" | "hoan-thanh" | "da-huy";
+export type OrderStatus = "preparing" | "ready" | "completed" | "cancelled";
 
 export interface CartItem {
   slug: string;
@@ -73,10 +73,10 @@ export interface CartItem {
 
 export interface Order {
   id: string;
-  /** Đơn đã duyệt mà đơn đặt này dựa vào (L1) */
+  /** Approved prescription that backs this order (L1) */
   prescriptionId: string;
   createdAt: string;
-  method: "giao" | "giu";
+  method: "delivery" | "pickup";
   place: string;
   items: CartItem[];
   status: OrderStatus;
@@ -86,9 +86,9 @@ export interface Order {
 export interface CabinetItem {
   id: string;
   slug: string;
-  status: "dang-dung" | "du-tru";
+  status: "in_use" | "reserve";
   left: number;
-  /** Số đơn vị mỗi ngày theo đơn; 0 là chỉ dùng khi cần */
+  /** Units used per day per prescription; 0 means as-needed only */
   perDay: number;
   expiry: string;
 }
@@ -99,12 +99,12 @@ export interface Reminder {
   time: string;
   usage: string;
   on: boolean;
-  today: "cho" | "da-uong" | "bo-qua";
+  today: "pending" | "taken" | "skipped";
 }
 
 export interface ChatMessage {
   id: string;
-  from: "nguoi-dung" | "duoc-si";
+  from: "customer" | "pharmacist";
   text: string;
   at: string;
 }
@@ -114,9 +114,9 @@ export interface SideEffectReport {
   patient: string;
   slug: string;
   symptom: string;
-  level: "nhe" | "vua" | "nang";
+  level: "mild" | "moderate" | "severe";
   since: string;
-  status: "moi" | "da-tra-loi";
+  status: "new" | "replied";
   reply?: string;
 }
 
@@ -124,8 +124,8 @@ export interface Follower {
   id: string;
   name: string;
   relation: string;
-  kind: "nguoi-than" | "bac-si";
-  shares: { lichUong: boolean; donThuoc: boolean; phanAnh: boolean };
+  kind: "family" | "doctor";
+  shares: { schedule: boolean; prescriptions: boolean; sideEffects: boolean };
 }
 
 export interface Appointment {
@@ -142,5 +142,29 @@ export interface Account {
   email: string;
   role: Role;
   license?: string;
-  state: "hoat-dong" | "cho-xac-minh" | "da-khoa";
+  state: "active" | "pending_verification" | "suspended";
+}
+
+export type AddressLabel = "home" | "office" | "other";
+
+export interface AddressEntry {
+  id: string;
+  recipient: string;
+  phone: string;
+  city: string;
+  district: string;
+  ward: string;
+  street: string;
+  label: AddressLabel;
+  isDefault: boolean;
+}
+
+export interface PersonalProfile {
+  phone: string;
+  gender: "male" | "female" | "other";
+  birth: string;
+  blood: string;
+  allergies: string[];
+  conditions: string[];
+  note: string;
 }

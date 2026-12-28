@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, RxBadge } from "@/components/ui";
 import {
@@ -23,12 +23,13 @@ import {
   apiListMyPrescriptions,
   type ApiPrescriptionListEntry,
 } from "@/lib/api-client";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { money } from "@/lib/utils";
 import { getMedicine } from "@/mocks";
 import { useStore } from "@/store";
 import { cartProblem, maxQty, packsByPrescription } from "@/store/rules";
 
-export const CART_OPEN_EVENT = "tram-thuoc:open-cart";
+export const CART_OPEN_EVENT = "pharmacy:open-cart";
 
 export function requestOpenCart() {
   if (typeof window !== "undefined") {
@@ -48,6 +49,9 @@ export function CartDrawer() {
     addToCart,
   } = useStore();
   const [open, setOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useFocusTrap(drawerRef, open);
 
   // Live API approved prescriptions fetched only when drawer opens
   const [apiApproved, setApiApproved] = useState<ApiPrescriptionListEntry[]>([]);
@@ -96,7 +100,7 @@ export function CartDrawer() {
 
   if (!open) return null;
 
-  const isStaff = !!account && account.role !== "nguoi-dung";
+  const isStaff = !!account && account.role !== "customer";
   const items = cart.filter((i) => getMedicine(i.slug));
   const rxCount = items
     .filter((i) => getMedicine(i.slug)?.rx)
@@ -129,9 +133,13 @@ export function CartDrawer() {
         className="absolute inset-0 bg-black/45 backdrop-blur-[1px]"
       />
 
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-elevated">
+      <aside
+        ref={drawerRef}
+        tabIndex={-1}
+        className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-elevated focus:outline-none"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-pe-border bg-gradient-to-r from-[#0b6661] to-[#10847e] px-5 py-4 text-white">
+        <div className="flex items-center justify-between gap-3 border-b border-pe-border bg-gradient-to-r from-pe-teal-dark to-pe-teal px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-full bg-white/15">
               <ShoppingCart aria-hidden className="size-4.5" />
@@ -182,7 +190,7 @@ export function CartDrawer() {
                 <LogIn aria-hidden className="size-4" /> Đăng nhập / Đăng ký
               </button>
               <Link
-                href="/tra-cuu"
+                href="/medicines"
                 onClick={() => setOpen(false)}
                 className="mt-3 text-sm font-semibold text-pe-teal hover:underline"
               >
@@ -238,7 +246,7 @@ export function CartDrawer() {
                           </div>
                         </div>
                         <Link
-                          href={`/gio-hang?don=${encodeURIComponent(rx.id)}`}
+                          href={`/cart?prescription=${encodeURIComponent(rx.id)}`}
                           onClick={() => setOpen(false)}
                           className="btn btn-primary min-h-8 shrink-0 rounded-full px-3.5 text-xs font-bold"
                         >
@@ -255,7 +263,7 @@ export function CartDrawer() {
                     Gửi ảnh đơn bác sĩ hoặc trao đổi với dược sĩ để được mở quyền đặt thuốc.
                   </p>
                   <Link
-                    href="/gui-don"
+                    href="/submit-prescription"
                     onClick={() => setOpen(false)}
                     className="btn btn-outline mt-4 rounded-full px-5 text-xs font-bold"
                   >
@@ -295,7 +303,7 @@ export function CartDrawer() {
                       return (
                         <li key={item.slug} className="flex gap-3 py-3.5 first:pt-1">
                           <Link
-                            href={`/tra-cuu/${med.slug}`}
+                            href={`/medicines/${med.slug}`}
                             onClick={() => setOpen(false)}
                             className="size-16 shrink-0 overflow-hidden rounded-xl border border-pe-border/70 bg-pe-surface"
                           >
@@ -312,7 +320,7 @@ export function CartDrawer() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
                               <Link
-                                href={`/tra-cuu/${med.slug}`}
+                                href={`/medicines/${med.slug}`}
                                 onClick={() => setOpen(false)}
                                 className="line-clamp-2 text-sm font-bold leading-snug text-pe-ink hover:text-pe-teal"
                               >
@@ -322,7 +330,7 @@ export function CartDrawer() {
                                 type="button"
                                 onClick={() => setQty(item.slug, 0)}
                                 aria-label={`Xóa ${med.name}`}
-                                className="shrink-0 rounded-md p-1 text-pe-muted hover:bg-pe-coral-soft hover:text-pe-danger"
+                                className="shrink-0 rounded-md p-1 text-pe-muted hover:bg-pe-danger-soft hover:text-pe-danger"
                               >
                                 <Trash2 aria-hidden className="size-4" />
                               </button>
@@ -331,7 +339,7 @@ export function CartDrawer() {
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
                               <RxBadge rx={med.rx} />
                               {rxId && (
-                                <span className="rounded bg-pe-surface px-1.5 py-0.5 text-[10px] font-semibold text-pe-muted">
+                                <span className="rounded bg-pe-surface px-1.5 py-0.5 text-xs font-semibold text-pe-muted">
                                   Đơn {rxId}
                                 </span>
                               )}
@@ -366,10 +374,10 @@ export function CartDrawer() {
                               </div>
 
                               <div className="text-right">
-                                <p className="text-sm font-extrabold text-pe-teal tabular-nums">
+                                <p className="text-sm font-bold text-pe-teal tabular-nums">
                                   {money(item.qty * med.price)}
                                 </p>
-                                <p className="text-[11px] text-pe-muted tabular-nums">
+                                <p className="text-xs text-pe-muted tabular-nums">
                                   {money(med.price)}/hộp · tối đa {max}
                                 </p>
                               </div>
@@ -442,14 +450,14 @@ export function CartDrawer() {
             {authMode === "demo" && items.length > 0 && (
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm font-medium text-pe-muted">Tạm tính ({totalCount} món)</span>
-                <strong className="text-xl font-extrabold text-pe-teal tabular-nums">
+                <strong className="text-xl font-bold text-pe-teal tabular-nums">
                   {money(subtotal)}
                 </strong>
               </div>
             )}
 
             <Link
-              href="/gio-hang"
+              href="/cart"
               onClick={() => setOpen(false)}
               className="btn btn-primary h-11 w-full justify-center rounded-full text-sm font-bold"
             >
@@ -459,14 +467,14 @@ export function CartDrawer() {
 
             <div className="flex items-center justify-between text-xs font-semibold">
               <Link
-                href="/don-cua-toi"
+                href="/orders"
                 onClick={() => setOpen(false)}
                 className="text-pe-teal hover:underline"
               >
                 Đơn hàng của tôi
               </Link>
               <Link
-                href="/tra-cuu"
+                href="/medicines"
                 onClick={() => setOpen(false)}
                 className="text-pe-muted hover:text-pe-teal hover:underline"
               >

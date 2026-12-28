@@ -108,7 +108,7 @@ export function LandingAiPreview() {
               </span>
               <div>
                 <p className="text-sm font-bold text-pe-ink">Trợ lý hỏi đáp sức khỏe</p>
-                <p className="text-[11px] text-pe-muted">Thu thập thông tin &amp; tóm tắt</p>
+                <p className="text-xs text-pe-muted">Thu thập thông tin &amp; tóm tắt</p>
               </div>
             </div>
             <Badge tone="amber">Ví dụ minh họa</Badge>
@@ -151,7 +151,7 @@ export function LandingAiPreview() {
             </div>
           </div>
 
-          <p className="mt-4 flex items-center gap-2 text-[11px] font-medium text-pe-muted">
+          <p className="mt-4 flex items-center gap-2 text-xs font-medium text-pe-muted">
             <ShieldAlert aria-hidden className="size-4 shrink-0 text-pe-danger" />
             Khi có dấu hiệu khẩn cấp (khó thở, đau ngực, ngất...), luôn ưu tiên gọi 115 ngay.
           </p>

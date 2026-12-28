@@ -17,7 +17,7 @@ export function TimezoneSection() {
       />
       <div
         aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(180deg,#084D49_0%,rgba(8,77,73,0.82)_45%,rgba(8,77,73,0.72)_100%)]"
+        className="absolute inset-0 bg-[linear-gradient(180deg,#0F172A_0%,rgba(15,23,42,0.82)_45%,rgba(15,23,42,0.72)_100%)]"
       />
       <div className={cx(container, "grid items-center gap-10 lg:grid-cols-2 lg:gap-16")}>
         <div>
@@ -31,7 +31,7 @@ export function TimezoneSection() {
             Trước khi bay sang múi giờ khác, hãy hỏi bác sĩ hoặc dược sĩ cách chuyển giờ uống. Trang này chỉ
             đổi đồng hồ, không đổi lịch thuốc thay bạn.
           </p>
-          <Link href="/lich-nhac" className="btn mt-8 bg-white text-pe-teal hover:bg-pe-teal-soft">
+          <Link href="/reminders" className="btn mt-8 bg-white text-pe-teal hover:bg-pe-teal-soft">
             Đặt lịch nhắc
           </Link>
         </div>

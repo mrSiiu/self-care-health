@@ -16,7 +16,7 @@ export function Refill() {
   const { state, cabinet, appointments, patch, notify } = useStore();
   const [form, setForm] = useState({ place: "", reason: "", date: "" });
   const list = cabinet
-    .filter((c) => c.status === "dang-dung" && c.perDay > 0)
+    .filter((c) => c.status === "in_use" && c.perDay > 0)
     .map((c) => ({ ...c, med: getMedicine(c.slug)!, days: Math.floor(c.left / c.perDay) }))
     .sort((a, b) => a.days - b.days);
 
@@ -48,7 +48,7 @@ export function Refill() {
               const packs = maxQty(state, c.slug);
               const action = purchaseAction(state, c.slug, true);
               return (
-                <Card key={c.id} className="flex flex-wrap items-center gap-5 !p-5">
+                <Card key={c.id} className="flex flex-wrap items-center gap-5 p-5!">
                   <SafeImage src={images.product_placeholder} alt="" className="size-20" sizes="80px" />
                   <div className="min-w-0 flex-1 basis-56">
                     <h3 className="text-lg font-semibold">{c.med.name}</h3>
@@ -71,9 +71,9 @@ export function Refill() {
                     <p className="mt-2 text-pe-muted">
                       {packs > 0
                         ? `Đơn đã duyệt còn mua được ${packs}`
-                        : action === "GAP_DUOC_SI"
+                        : action === "CONSULT_PHARMACIST"
                           ? "Cần dược sĩ duyệt trước khi mua"
-                          : action === "DON_HET_HAN"
+                          : action === "PRESCRIPTION_EXPIRED"
                             ? "Đơn cũ đã hết hạn, cần đơn mới từ bác sĩ"
                             : "Cần đơn bác sĩ đã duyệt để mua"}
                     </p>

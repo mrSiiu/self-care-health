@@ -62,7 +62,7 @@ export function PharmacyNetworkBar() {
         </div>
 
         <Link
-          href="/tra-cuu"
+          href="/medicines"
           className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-6 text-sm font-bold text-pe-teal-dark shadow-card transition-colors hover:bg-pe-teal-soft"
         >
           Xem danh sách &amp; tồn kho <ChevronRight aria-hidden className="size-4" />

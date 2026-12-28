@@ -158,7 +158,7 @@ export function ApiOrders({ token }: { token: string }) {
         >
           <RotateCcw aria-hidden className="size-4" /> Làm mới
         </button>
-        <Link href="/gio-hang" className="btn btn-primary min-h-10 rounded-full px-5 text-sm font-bold">
+        <Link href="/cart" className="btn btn-primary min-h-10 rounded-full px-5 text-sm font-bold">
           <Plus aria-hidden className="size-4" /> Đặt thêm đơn mới
         </Link>
       </PageHeader>
@@ -214,7 +214,7 @@ export function ApiOrders({ token }: { token: string }) {
             orders.length ? "Không có đơn ở trạng thái này trên trang hiện tại" : "Bạn chưa có đơn đặt thuốc nào"
           }
         >
-          <Link href="/gio-hang" className="btn btn-primary mt-4 rounded-full px-6 text-sm font-bold">
+          <Link href="/cart" className="btn btn-primary mt-4 rounded-full px-6 text-sm font-bold">
             Đặt thuốc từ đơn đã duyệt
           </Link>
         </Empty>
@@ -270,7 +270,7 @@ export function ApiOrders({ token }: { token: string }) {
                       <span>Đơn đã bị hủy và số lượng tồn theo lô đã được hoàn lại.</span>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/50 px-3 py-3 text-center text-[11px] sm:text-xs">
+                    <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/50 px-3 py-3 text-center text-xs sm:text-xs">
                       {steps.map((label, idx) => {
                         const reached = idx <= stepIdx;
                         return (
@@ -328,8 +328,8 @@ export function ApiOrders({ token }: { token: string }) {
 
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="mr-1 text-right">
-                        <p className="text-[11px] text-pe-muted">Tổng tiền</p>
-                        <p className="text-xl font-extrabold text-pe-teal tabular-nums">
+                        <p className="text-xs text-pe-muted">Tổng tiền</p>
+                        <p className="text-xl font-bold text-pe-teal tabular-nums">
                           {money(Number(o.total))}
                         </p>
                       </div>

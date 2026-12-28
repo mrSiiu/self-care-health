@@ -1,41 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  /* PharmEasy (pharmeasy.in) Design System Tokens */
+  /* Minimalist Pharma Design System Tokens (DESIGN.md) */
   --font-sans:
-    "Inter", "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    "Be Vietnam Pro", "Inter", "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  /* Primary Clinical Teal */
-  --color-pe-teal: #10847e;
-  --color-pe-teal-dark: #0b6661;
-  --color-pe-teal-deep: #084d49;
-  --color-pe-teal-soft: #e6f4f3;
-  --color-pe-tint: #eef4ff;
+  /* Primary Deep Navy (OTC) & Cyan (ETC Prescription) */
+  --color-pe-teal: #1e3a8a;
+  --color-pe-teal-dark: #172554;
+  --color-pe-teal-deep: #0f172a;
+  --color-pe-teal-soft: #eff6ff;
+  --color-pe-cyan: #0891b2;
+  --color-pe-cyan-hover: #06b6d4;
+  --color-pe-tint: #ecfeff;
 
   /* Neutrals & Surfaces */
-  --color-pe-surface: #f4f7f6;
-  --color-pe-ink: #30363c;
-  --color-pe-body: #4f585e;
-  --color-pe-muted: #6e7b85;
-  --color-pe-subtle: #8897a2;
-  --color-pe-border: #dfe3e6;
-  --color-pe-border-strong: #c5cdd3;
+  --color-pe-surface: #f8fafc;
+  --color-pe-ink: #09090b;
+  --color-pe-body: #475569;
+  --color-pe-muted: #64748b;
+  --color-pe-subtle: #64748b;
+  --color-pe-border: #e2e8f0;
+  --color-pe-border-strong: #64748b;
 
   /* Accents & Semantic States */
-  --color-pe-coral: #f47779;
-  --color-pe-danger: #d9383a;
-  --color-pe-danger-soft: #fdecec;
-  --color-pe-amber: #b45309;
-  --color-pe-amber-accent: #f7941d;
-  --color-pe-amber-soft: #fff4e5;
-  --color-pe-success: #16866d;
-  --color-pe-success-soft: #e7f6f1;
+  --color-pe-coral: #ea580c;
+  --color-pe-danger: #b91c1c;
+  --color-pe-danger-soft: #fef2f2;
+  --color-pe-amber: #9a3412;
+  --color-pe-amber-accent: #ea580c;
+  --color-pe-amber-soft: #fff7ed;
+  --color-pe-callout-bg: #fef3c7;
+  --color-pe-callout-ink: #78350f;
+  --color-pe-success: #166534;
+  --color-pe-success-soft: #f0fdf4;
+
+  /* Staff Portal (DESIGN.md Section 6) */
+  --color-staff-canvas: #f1f5f9;
+  --color-staff-surface: #ffffff;
+  --color-staff-border: #cbd5e1;
+  --color-staff-approve: #15803d;
 
   /* Geometry & Elevation */
-  --radius-card: 12px;
-  --radius-field: 8px;
-  --shadow-card: 0 2px 8px rgba(48, 54, 60, 0.06);
-  --shadow-elevated: 0 8px 24px rgba(48, 54, 60, 0.12);
+  --radius-card: 16px;
+  --radius-field: 12px;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --shadow-elevated: 0 10px 28px rgba(15, 23, 42, 0.1);
 
   --text-base: 1rem;
   --text-base--line-height: 24px;
@@ -47,7 +57,24 @@
     scroll-padding-top: 96px;
   }
   body {
-    @apply bg-white font-sans text-base text-pe-body antialiased;
+    @apply bg-pe-surface font-sans text-base text-pe-body antialiased;
+    background-image:
+      radial-gradient(ellipse 68% 48% at 10% 6%, rgba(30, 58, 138, 0.07) 0%, transparent 68%),
+      radial-gradient(ellipse 62% 46% at 92% 10%, rgba(8, 145, 178, 0.08) 0%, transparent 66%),
+      radial-gradient(ellipse 56% 52% at 6% 58%, rgba(30, 58, 138, 0.04) 0%, transparent 68%),
+      radial-gradient(ellipse 58% 48% at 90% 88%, rgba(6, 182, 212, 0.06) 0%, transparent 68%);
+    background-repeat: no-repeat;
+  }
+  @media (min-width: 768px) {
+    body {
+      background-attachment: fixed;
+    }
+  }
+  @media print {
+    body {
+      background-image: none;
+      background-color: #ffffff;
+    }
   }
   h1,
   h2,
@@ -72,13 +99,19 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-field px-5 py-2 text-center font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-center font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-pe-teal text-white hover:bg-pe-teal-dark;
+    @apply min-h-12 bg-pe-teal px-6 py-3 text-white hover:bg-pe-teal-dark;
   }
   .btn-teal {
-    @apply bg-pe-teal text-white hover:bg-pe-teal-dark;
+    @apply min-h-12 bg-pe-teal px-6 py-3 text-white hover:bg-pe-teal-dark;
+  }
+  .btn-prescription {
+    @apply min-h-12 bg-pe-cyan px-6 py-3 text-pe-ink hover:bg-pe-cyan-hover;
+  }
+  .btn-approve {
+    @apply min-h-10 bg-staff-approve px-4 py-2 text-white hover:bg-pe-success;
   }
   .btn-outline {
     @apply border border-pe-teal bg-white text-pe-teal hover:bg-pe-teal-soft;
@@ -87,7 +120,10 @@
     @apply px-3 text-pe-teal hover:bg-pe-teal-soft;
   }
   .field {
-    @apply min-h-11 w-full rounded-field border border-pe-border-strong bg-white px-3 py-2 text-base text-pe-ink placeholder:text-pe-subtle focus:border-pe-teal;
+    @apply min-h-12 w-full rounded-field border border-pe-border-strong bg-white px-4 py-3 text-base text-pe-ink placeholder:text-pe-subtle focus:border-pe-teal focus:ring-2 focus:ring-pe-teal/15 focus:outline-none;
+  }
+  .safety-callout {
+    @apply my-5 rounded-field border border-pe-amber/20 border-l-4 border-l-pe-amber bg-pe-callout-bg p-4 text-pe-callout-ink sm:p-5;
   }
   .link {
     @apply font-semibold text-pe-teal underline decoration-pe-teal/40 underline-offset-4 hover:decoration-pe-teal;
@@ -120,8 +156,14 @@
   .ui-icon.size-5 {
     font-size: 1.25rem;
   }
+  .ui-icon.size-5\.5 {
+    font-size: 1.375rem;
+  }
   .ui-icon.size-6 {
     font-size: 1.5rem;
+  }
+  .ui-icon.size-7 {
+    font-size: 1.75rem;
   }
   .ui-icon.size-8 {
     font-size: 2rem;

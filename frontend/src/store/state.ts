@@ -1,23 +1,27 @@
 import {
   SEED_ACCOUNTS,
+  SEED_ADDRESSES,
   SEED_APPOINTMENTS,
   SEED_CABINET,
   SEED_CART,
   SEED_CHAT,
   SEED_FOLLOWERS,
   SEED_ORDERS,
+  SEED_PERSONAL_PROFILE,
   SEED_PRESCRIPTIONS,
   SEED_REMINDERS,
   SEED_REPORTS,
 } from "@/mocks";
 import type {
   Account,
+  AddressEntry,
   Appointment,
   CabinetItem,
   CartItem,
   ChatMessage,
   Follower,
   Order,
+  PersonalProfile,
   Prescription,
   Reminder,
   SideEffectReport,
@@ -35,6 +39,8 @@ export interface AppState {
   followers: Follower[];
   appointments: Appointment[];
   accounts: Account[];
+  addresses: AddressEntry[];
+  personalProfile: PersonalProfile;
   /** slug thuốc đang ẩn khỏi trang tra cứu */
   hiddenMedicines: string[];
 }
@@ -52,5 +58,7 @@ export const SEED: AppState = {
   followers: SEED_FOLLOWERS,
   appointments: SEED_APPOINTMENTS,
   accounts: SEED_ACCOUNTS,
+  addresses: SEED_ADDRESSES,
+  personalProfile: SEED_PERSONAL_PROFILE,
   hiddenMedicines: [],
 };

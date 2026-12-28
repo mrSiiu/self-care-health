@@ -13,23 +13,23 @@ import type { Follower, SideEffectReport } from "@/types";
 import { dmy } from "@/lib/utils";
 
 const SHARES: [keyof Follower["shares"], string][] = [
-  ["lichUong", "Lịch uống thuốc mỗi ngày"],
-  ["donThuoc", "Đơn thuốc"],
-  ["phanAnh", "Phản ánh khi dùng thuốc"],
+  ["schedule", "Lịch uống thuốc mỗi ngày"],
+  ["prescriptions", "Đơn thuốc"],
+  ["sideEffects", "Phản ánh khi dùng thuốc"],
 ];
 const MAX = 3;
 
 export function Followers() {
   const { followers, cabinet, reports, patch, notify } = useStore();
-  const using = [...new Set(cabinet.filter((c) => c.status === "dang-dung").map((c) => c.slug))];
+  const using = [...new Set(cabinet.filter((c) => c.status === "in_use").map((c) => c.slug))];
   const [invite, setInvite] = useState({ name: "", relation: "" });
   const [form, setForm] = useState({
     slug: "",
     symptom: "",
-    level: "nhe" as SideEffectReport["level"],
+    level: "mild" as SideEffectReport["level"],
     since: DEMO_TODAY,
   });
-  const family = followers.filter((f) => f.kind === "nguoi-than").length;
+  const family = followers.filter((f) => f.kind === "family").length;
   const mine = reports.filter((r) => r.patient === PROFILE.name);
 
   return (
@@ -43,7 +43,7 @@ export function Followers() {
           {followers.map((f) => (
             <Card key={f.id}>
               <div className="flex flex-wrap items-center gap-4">
-                {f.kind === "bac-si" ? (
+                {f.kind === "doctor" ? (
                   <SafeImage
                     src={images.doctor_avatar}
                     alt={`Chân dung ${f.name}`}
@@ -111,8 +111,8 @@ export function Followers() {
                         id: newId("f"),
                         name: invite.name.trim(),
                         relation: invite.relation.trim(),
-                        kind: "nguoi-than",
-                        shares: { lichUong: false, donThuoc: false, phanAnh: false },
+                        kind: "family",
+                        shares: { schedule: false, prescriptions: false, sideEffects: false },
                       },
                     ],
                   }));
@@ -170,13 +170,13 @@ export function Followers() {
                       patient: PROFILE.name,
                       ...form,
                       symptom,
-                      status: "moi",
+                      status: "new",
                     },
                     ...s.reports,
                   ],
                 }));
                 notify("Đã gửi phản ánh cho bác sĩ");
-                setForm({ slug: "", symptom: "", level: "nhe", since: DEMO_TODAY });
+                setForm({ slug: "", symptom: "", level: "mild", since: DEMO_TODAY });
               }}
             >
               <h2 className="text-xl font-semibold">Thấy lạ sau khi uống thuốc?</h2>
@@ -211,9 +211,9 @@ export function Followers() {
                     value={form.level}
                     onChange={(e) => setForm({ ...form, level: e.target.value as SideEffectReport["level"] })}
                   >
-                    <option value="nhe">Nhẹ</option>
-                    <option value="vua">Vừa</option>
-                    <option value="nang">Nặng</option>
+                    <option value="mild">Nhẹ</option>
+                    <option value="moderate">Vừa</option>
+                    <option value="severe">Nặng</option>
                   </select>
                 </Field>
                 <Field label="Từ ngày">
@@ -227,7 +227,7 @@ export function Followers() {
                   />
                 </Field>
               </div>
-              {form.level === "nang" && (
+              {form.level === "severe" && (
                 <Notice tone="danger" title="Gọi 115 hoặc đến cơ sở y tế gần nhất">
                   Khó thở, sưng mặt, phát ban toàn thân hoặc ngất cần xử lý ngay, không chờ bác sĩ trả lời ở
                   đây.
@@ -240,7 +240,7 @@ export function Followers() {
             <Card key={r.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{getMedicine(r.slug)?.name}</p>
-                {r.status === "moi" ? (
+                {r.status === "new" ? (
                   <Badge tone="amber">Chờ bác sĩ</Badge>
                 ) : (
                   <Badge tone="teal">Đã trả lời</Badge>

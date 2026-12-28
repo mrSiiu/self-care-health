@@ -11,7 +11,7 @@ export function EmergencyCard() {
   const { cabinet } = useStore();
   // Cùng một thuốc có thể nằm ở nhiều hộp trong tủ
   const using = [
-    ...new Set(cabinet.filter((c) => c.status === "dang-dung").map((c) => getMedicine(c.slug)!.name)),
+    ...new Set(cabinet.filter((c) => c.status === "in_use").map((c) => getMedicine(c.slug)!.name)),
   ];
   return (
     <div className="mx-auto max-w-4xl">

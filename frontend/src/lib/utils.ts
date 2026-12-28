@@ -5,7 +5,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 export const money = (n: number) => n.toLocaleString("vi-VN") + " đ";
 
-/** 2026-12-27 thành 27/12/2026 */
+/** Convert 2026-12-27 to 27/12/2026 */
 export const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
 export const daysBetween = (from: string, to: string) =>
@@ -16,7 +16,7 @@ export const daysFromToday = (iso: string) => daysBetween(DEMO_TODAY, iso);
 export const addDays = (iso: string, n: number) =>
   new Date(Date.parse(iso + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 
-/** Bỏ dấu để tìm "thuoc cam" vẫn ra "thuốc cảm" */
+/** Strip Vietnamese diacritics so accentless searches still match */
 export const plain = (s: string) =>
   s
     .normalize("NFD")
@@ -33,13 +33,13 @@ export const searchMedicines = (q: string, list: Medicine[] = MEDICINES) => {
     : list;
 };
 
-/** Các hoạt chất xuất hiện ở từ hai thuốc đang dùng trở lên */
+/** Active ingredients appearing in two or more in-use medicines */
 export function duplicateIngredients(items: Pick<CabinetItem, "slug" | "status">[]) {
   const map = new Map<string, string[]>();
   for (const it of items) {
-    if (it.status !== "dang-dung") continue;
+    if (it.status !== "in_use") continue;
     const med = getMedicine(it.slug);
-    // Natri clorid có trong dịch bù nước và nước rửa mũi, không tính là trùng thuốc
+    // Sodium chloride appears in both oral rehydration salts and nasal saline; skip as duplicate
     med?.ingredients
       .filter((g) => g !== "Natri clorid")
       .forEach((g) => {
@@ -53,8 +53,8 @@ export function duplicateIngredients(items: Pick<CabinetItem, "slug" | "status">
 }
 
 /**
- * Hoạt chất gây dị ứng có trong thuốc. Truyền thêm `name` là tên ghi trên đơn, để vẫn bắt được
- * thuốc ngoài danh mục, ví dụ "Amoxicillin 250 mg".
+ * Allergenic ingredients present in a medicine. Optionally pass the raw written name
+ * to still catch off-catalog items such as "Amoxicillin 250 mg".
  */
 export const allergyHits = (slug: string | undefined, allergies: string[], name = "") => {
   const ingredients = getMedicine(slug)?.ingredients ?? [];
@@ -65,8 +65,8 @@ export const allergyHits = (slug: string | undefined, allergies: string[], name 
 const compact = (s: string) => plain(s).replace(/\s+/g, "").replace(/\./g, ",");
 
 /**
- * Khớp dòng trên đơn với danh mục. Tên và hàm lượng đều phải đúng hẳn: "50 mg" không được khớp
- * với "500 mg", và thiếu hàm lượng thì để dược sĩ tự xem.
+ * Matches a prescription line against the catalog. Both name and strength must match strictly
+ * so "50 mg" never matches "500 mg"; missing strength is left for the pharmacist to review.
  */
 export function matchMedicine(name: string, strength: string) {
   const written = compact(name);
@@ -104,7 +104,7 @@ function offsetMinutes(tz: string, at: Date) {
   );
 }
 
-/** Đổi "21:00" ở múi giờ `from` sang `to`, kèm lệch ngày */
+/** Convert "HH:mm" from timezone `from` to `to`, including day shift */
 export function convertTime(hhmm: string, from: string, to: string, at: Date) {
   const [h, m] = hhmm.split(":").map(Number);
   const total = h * 60 + m + offsetMinutes(to, at) - offsetMinutes(from, at);

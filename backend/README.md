@@ -1,17 +1,31 @@
-# Backend (Spring Boot 3, Java 21)
+# Backend Trạm Thuốc Xa Nhà
 
-Backend phục vụ đăng nhập, danh mục, duyệt đơn thuốc, đặt thuốc và hỏi đáp chuyển dược sĩ. Xem [API đang có](../docs/backend-api.md).
+Ứng dụng Spring Boot 3 và Java 21 chạy dưới dạng một modular monolith. PostgreSQL, MinIO và FastAPI nội bộ kết nối qua các adapter. Danh sách endpoint, vai trò và ví dụ nằm trong [tài liệu API](../docs/backend-api.md).
 
-- Package gốc `com.team.health`, chia module theo [docs/thiet-ke.md](../docs/thiet-ke.md): `identity`, `catalog`, `prescription`, `order`, `reminder`, `sharing`, `notification`, `admin`, `shared`.
-- Migration ở [`src/main/resources/db/migration/`](src/main/resources/db/migration/). V6 bổ sung phiên hỏi đáp. Giữ nguyên migration đã phát hành.
-- Service kiểm tra luật trước và trả 409 bằng tiếng Việt. Trigger trong CSDL là lớp chặn cuối, có test ở `LuatDonThuocTest`.
+Xem [Dual-Track Conversion Pattern cho backend](dual-track-conversion-pattern.md) để triển khai hai nhánh OTC và ETC, giỏ tách lượt đặt và kho theo lô.
+
+## Cấu trúc module
+
+| Module | Trách nhiệm |
+| --- | --- |
+| identity | Tài khoản, xác thực Bearer, phân quyền, khóa tài khoản và thu hồi phiên |
+| catalog | Danh mục, tra cứu, điểm bán, cập nhật catalog và tồn theo lô |
+| prescription | Ảnh riêng tư, xác nhận, hàng chờ, duyệt theo phiên bản và đối chiếu hoạt chất |
+| order | Giỏ OTC, đề xuất giữ thuốc ETC, đặt và tính tiền, cập nhật tiến độ |\n| inventory | Tồn theo lô, phân bổ FEFO và hoàn tồn |
+| chat, consultation | Hỏi đáp qua FastAPI, chuyển tóm tắt có đồng ý, nhắn tin với dược sĩ và lập phiếu OTC |
+| profile, cabinet | Hồ sơ, múi giờ, dị ứng và tủ thuốc |
+| reminder, sharing, dashboard | Lịch uống, ghi nhận liều, chia sẻ có đồng ý và tổng quan cá nhân |
+
+Mỗi module có lớp `application` chứa ca sử dụng, cổng và biên giao dịch. `domain` chứa các luật thuần Java khi module có luật cần tách riêng. `adapter.web` xác thực, phân vai và xử lý HTTP. `adapter.persistence` và `adapter.integration` triển khai các cổng PostgreSQL, MinIO và FastAPI.
+
+Chat gọi ca sử dụng tư vấn để tạo yêu cầu. Tư vấn gọi ca sử dụng đơn thuốc để lập phiếu. Các truy vấn tổng hợp như dashboard nằm trong adapter đọc. Checkout đọc và khóa đơn, giá và tồn trong cùng giao dịch PostgreSQL. Giữ các ràng buộc và trigger tồn tại trong CSDL. Migration V7 bổ sung chỉ mục cho truy vấn đọc và thu hồi phiên. V8–V9 bổ sung đơn vị bán, giỏ, outbox, đề xuất giữ thuốc và đối chiếu báo giá checkout. `ModuleBoundariesTest` kiểm tra hướng phụ thuộc và chu trình giữa các module.
+
+## Chạy và kiểm tra
 
 ```bash
-./mvnw test          # cần Docker đang chạy
+./mvnw clean verify  # Windows: .\mvnw.cmd clean verify
 ```
 
-Chạy ngoài Docker: mở cổng CSDL bằng `infra/compose.dev.yml`, đặt biến `DB_PASSWORD` rồi chạy `./mvnw spring-boot:run`.
+Kiểm thử tích hợp mặc định dùng PostgreSQL 16 qua Testcontainers. Khi chạy PostgreSQL cục bộ, đặt `TEST_POSTGRES_URL`, `TEST_POSTGRES_USER` và `TEST_POSTGRES_PASSWORD` trỏ tới cơ sở dữ liệu dành riêng cho kiểm thử. Kiểm thử tạo dữ liệu giả và chạy migration trên CSDL đó.
 
-Ảnh đơn dùng các biến `PRESCRIPTION_STORAGE_URL`, `PRESCRIPTION_STORAGE_USER`, `PRESCRIPTION_STORAGE_PASSWORD`, `PRESCRIPTION_STORAGE_BUCKET`. Trợ lý dùng `INTAKE_URL` để gọi FastAPI. Compose đã truyền cấu hình nội bộ cho cả hai.
-
-Để chạy test khi có PostgreSQL 16 cục bộ, đặt `TEST_POSTGRES_URL`, `TEST_POSTGRES_USER` và `TEST_POSTGRES_PASSWORD` trỏ tới **cơ sở dữ liệu dành riêng cho kiểm thử**. Test ghi dữ liệu và chạy migration vào CSDL đó. Khi không có các biến này, test dùng PostgreSQL mới từ Testcontainers.
+Chạy Spring Boot ngoài Docker bằng `./mvnw spring-boot:run`. Xem [hướng dẫn infra](../infra/README.md) để cấu hình PostgreSQL, MinIO và FastAPI. Ảnh đơn dùng `PRESCRIPTION_STORAGE_URL`, `PRESCRIPTION_STORAGE_USER`, `PRESCRIPTION_STORAGE_PASSWORD` và `PRESCRIPTION_STORAGE_BUCKET`. Trợ lý dùng `INTAKE_URL`.

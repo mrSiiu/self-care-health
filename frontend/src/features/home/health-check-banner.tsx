@@ -24,14 +24,14 @@ const CHECK_CARDS = [
     title: "Kiểm tra trùng hoạt chất tủ thuốc",
     desc: "Rà soát các thuốc đang dùng để tránh dùng trùng hoạt chất như paracetamol.",
     icon: Pill,
-    href: "/tu-thuoc",
+    href: "/cabinet",
   },
   {
     id: "reg-check",
     title: "Tra cứu số đăng ký lưu hành",
     desc: "Đối chiếu số đăng ký in trên vỏ hộp theo danh mục Cục Quản lý Dược (DAV).",
     icon: ShieldCheck,
-    href: "/kiem-tra-so-dang-ky",
+    href: "/registration-check",
   },
 ];
 
@@ -41,9 +41,9 @@ const CHECK_CARDS = [
  */
 export function HealthCheckBanner() {
   return (
-    <section className="bg-white py-10 sm:py-12">
+    <section className="bg-transparent py-10 sm:py-12">
       <div className={container}>
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#084d49] via-[#0b6661] to-[#10847e] p-6 text-white shadow-elevated sm:p-8">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-pe-teal-deep via-pe-teal-dark to-pe-teal p-6 text-white shadow-elevated sm:p-8">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-white/10 blur-2xl"

@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { landingPath } from "@/config/nav";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { Role } from "@/types";
 import { AuthPanel, type AuthModeTab } from "./auth-panel";
 
-export const OPEN_AUTH_EVENT = "tram-thuoc:open-auth";
+export const OPEN_AUTH_EVENT = "pharmacy:open-auth";
 
 export function requestOpenAuth(mode: AuthModeTab = "login") {
   window.dispatchEvent(new CustomEvent<AuthModeTab>(OPEN_AUTH_EVENT, { detail: mode }));
@@ -16,8 +17,11 @@ export function AuthDrawer() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<AuthModeTab>("login");
   const [openKey, setOpenKey] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+
+  useFocusTrap(panelRef, open);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -50,8 +54,8 @@ export function AuthDrawer() {
 
   function handleSuccess(role: Role) {
     close();
-    if (role !== "nguoi-dung" || pathname === "/dang-nhap" || pathname === "/dang-ky") {
-      router.push(landingPath(role, new URLSearchParams(window.location.search).get("tiep")));
+    if (role !== "customer" || pathname === "/login" || pathname === "/register") {
+      router.push(landingPath(role, new URLSearchParams(window.location.search).get("next")));
     }
   }
 
@@ -67,7 +71,11 @@ export function AuthDrawer() {
         onClick={close}
         className="absolute inset-0 bg-black/45 backdrop-blur-[1px]"
       />
-      <div className="relative z-10 flex h-dvh w-full max-w-[430px] flex-col bg-white shadow-2xl">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative z-10 flex h-dvh w-full max-w-[430px] flex-col bg-white shadow-2xl focus:outline-none"
+      >
         <AuthPanel
           key={openKey}
           initialMode={mode}

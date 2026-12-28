@@ -44,7 +44,7 @@ export function Responsibilities() {
             </tbody>
           </table>
         </div>
-        <Link href="/gui-don" className="btn btn-primary mt-8">
+        <Link href="/submit-prescription" className="btn btn-primary mt-8">
           <ScanLine aria-hidden className="size-5" /> Gửi đơn thuốc
         </Link>
       </div>

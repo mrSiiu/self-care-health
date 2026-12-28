@@ -74,12 +74,12 @@ export function NeedTabsShelf() {
     .slice(0, 3);
 
   return (
-    <section className="bg-pe-surface py-10 sm:py-14">
+    <section className="bg-transparent py-10 sm:py-14">
       <div className={container}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Thuốc theo nhóm nhu cầu</h2>
           <Link
-            href="/tra-cuu"
+            href="/medicines"
             className="inline-flex items-center gap-0.5 text-sm font-semibold text-pe-teal hover:underline"
           >
             Xem tất cả <ChevronRight aria-hidden className="size-4" />
@@ -104,7 +104,7 @@ export function NeedTabsShelf() {
                 className={cx(
                   "shrink-0 rounded-t-2xl px-5 py-3 text-sm font-bold whitespace-nowrap transition-colors",
                   active
-                    ? "bg-[#0b6661] text-white"
+                    ? "bg-pe-teal-dark text-white"
                     : "border border-b-0 border-pe-border bg-white text-pe-ink hover:bg-pe-teal-soft/60 hover:text-pe-teal",
                 )}
               >
@@ -117,7 +117,7 @@ export function NeedTabsShelf() {
         {/* Panel xanh ngọc đậm liền khối */}
         <div
           className={cx(
-            "rounded-b-2xl rounded-tr-2xl bg-gradient-to-br from-[#0b6661] to-[#10847e] p-5 shadow-elevated sm:p-6",
+            "rounded-b-2xl rounded-tr-2xl bg-gradient-to-br from-pe-teal-dark to-pe-teal p-5 shadow-elevated sm:p-6",
             activeId !== NEED_TABS[0].id && "rounded-tl-2xl",
           )}
         >
@@ -137,12 +137,12 @@ export function NeedTabsShelf() {
               <div className="flex flex-1 flex-col p-5">
                 <h3 className="text-base leading-snug font-bold text-pe-ink">{current.title}</h3>
                 <p className="mt-2 flex-1 text-xs leading-5 text-pe-muted">{current.desc}</p>
-                <p className="mt-3 flex items-start gap-1.5 rounded-field bg-pe-sky-soft p-2.5 text-[11px] font-medium text-pe-teal-dark">
+                <p className="mt-3 flex items-start gap-1.5 rounded-field bg-pe-tint p-2.5 text-xs font-medium text-pe-teal-dark">
                   <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-pe-teal" />
                   <span>Thuốc kê đơn cần đơn bác sĩ còn hạn 5 ngày.</span>
                 </p>
                 <Link
-                  href={`/tra-cuu?q=${encodeURIComponent(current.query)}`}
+                  href={`/medicines?q=${encodeURIComponent(current.query)}`}
                   className="btn btn-primary mt-4 h-10 w-full justify-center rounded-full text-sm font-bold"
                 >
                   Khám phá nhóm này <ChevronRight aria-hidden className="size-4" />

@@ -14,6 +14,7 @@ import {
   Store,
   X,
 } from "@/components/ui/icons";
+import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
 import { packshotForMedicine } from "@/features/medicines/packshot";
 import { ApiOrders } from "@/features/orders/api-orders";
 import { getMedicine } from "@/mocks";
@@ -33,9 +34,9 @@ export function Orders() {
 
 function matchTab(status: OrderStatus, tab: FilterTab): boolean {
   if (tab === "all") return true;
-  if (tab === "active") return status === "dang-chuan-bi" || status === "san-sang";
-  if (tab === "done") return status === "hoan-thanh";
-  return status === "da-huy";
+  if (tab === "active") return status === "preparing" || status === "ready";
+  if (tab === "done") return status === "completed";
+  return status === "cancelled";
 }
 
 function DemoOrders() {
@@ -70,7 +71,7 @@ function DemoOrders() {
         desc="Theo dõi trạng thái đơn giao tận nơi và thuốc đang giữ tại nhà thuốc."
       >
         <Badge tone="amber">Dữ liệu minh họa</Badge>
-        <Link href="/tra-cuu" className="btn btn-primary min-h-10 rounded-full px-5 text-sm font-bold">
+        <Link href="/medicines" className="btn btn-primary min-h-10 rounded-full px-5 text-sm font-bold">
           <ShoppingCart aria-hidden className="size-4" /> Mua thêm thuốc
         </Link>
       </PageHeader>
@@ -113,7 +114,7 @@ function DemoOrders() {
 
       {!filtered.length ? (
         <Empty title={orders.length ? "Không có đơn ở trạng thái này" : "Bạn chưa đặt đơn nào"}>
-          <Link href="/tra-cuu" className="btn btn-primary mt-4 rounded-full px-6 text-sm font-bold">
+          <Link href="/medicines" className="btn btn-primary mt-4 rounded-full px-6 text-sm font-bold">
             Khám phá danh mục thuốc
           </Link>
         </Empty>
@@ -126,11 +127,11 @@ function DemoOrders() {
             );
             const firstSlug = o.items[0]?.slug;
             const steps =
-              o.method === "giao"
+              o.method === "delivery"
                 ? ["Đã tiếp nhận", "Đang chuẩn bị", "Đang giao", "Hoàn tất"]
                 : ["Đã tiếp nhận", "Đang chuẩn bị", "Sẵn sàng nhận", "Hoàn tất"];
             const stepIdx =
-              o.status === "hoan-thanh" ? 3 : o.status === "san-sang" ? 2 : 1;
+              o.status === "completed" ? 3 : o.status === "ready" ? 2 : 1;
 
             return (
               <Card key={o.id} className="overflow-hidden p-0">
@@ -139,7 +140,7 @@ function DemoOrders() {
                   <div className="flex flex-wrap items-center gap-2.5 text-sm">
                     <strong className="text-base text-pe-ink">Đơn {o.id}</strong>
                     <span className="inline-flex items-center gap-1 rounded-full border border-pe-border bg-white px-2.5 py-0.5 text-xs font-semibold text-pe-ink">
-                      {o.method === "giao" ? (
+                      {o.method === "delivery" ? (
                         <>
                           <Package aria-hidden className="size-3.5 text-pe-teal" /> Giao tận nơi
                         </>
@@ -159,13 +160,13 @@ function DemoOrders() {
 
                 <div className="space-y-4 p-5">
                   {/* Thanh tiến trình đơn hàng */}
-                  {o.status === "da-huy" ? (
+                  {o.status === "cancelled" ? (
                     <div className="flex items-center gap-2 rounded-field border border-pe-danger/25 bg-pe-danger-soft px-3.5 py-2.5 text-xs font-semibold text-pe-danger">
                       <X aria-hidden className="size-4 shrink-0" />
                       <span>Đơn đã hủy. Số lượng thuốc đã duyệt được hoàn lại để đặt lần khác.</span>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/50 px-3 py-3 text-center text-[11px] sm:text-xs">
+                    <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/50 px-3 py-3 text-center text-xs sm:text-xs">
                       {steps.map((label, idx) => {
                         const reached = idx <= stepIdx;
                         return (
@@ -201,7 +202,7 @@ function DemoOrders() {
                       return (
                         <li key={i.slug} className="flex items-center gap-3.5 py-3 first:pt-1 last:pb-1">
                           <Link
-                            href={`/tra-cuu/${med.slug}`}
+                            href={`/medicines/${med.slug}`}
                             className="size-16 shrink-0 overflow-hidden rounded-xl border border-pe-border/70 bg-pe-surface"
                           >
                             <SafeImage
@@ -215,7 +216,7 @@ function DemoOrders() {
                           </Link>
                           <div className="min-w-0 flex-1">
                             <Link
-                              href={`/tra-cuu/${med.slug}`}
+                              href={`/medicines/${med.slug}`}
                               className="font-bold text-pe-ink hover:text-pe-teal hover:underline"
                             >
                               {med.name}
@@ -233,7 +234,7 @@ function DemoOrders() {
                   </ul>
 
                   {o.note && (
-                    <Notice tone={o.status === "da-huy" ? "danger" : "teal"} title="Dược sĩ ghi chú">
+                    <Notice tone={o.status === "cancelled" ? "danger" : "teal"} title="Dược sĩ ghi chú">
                       {o.note}
                     </Notice>
                   )}
@@ -244,11 +245,11 @@ function DemoOrders() {
                       <p className="flex items-start gap-1.5">
                         <MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0 text-pe-teal" />
                         <span>
-                          {o.method === "giao" ? "Giao đến" : "Nhận tại"}:{" "}
+                          {o.method === "delivery" ? "Giao đến" : "Nhận tại"}:{" "}
                           <strong className="text-pe-ink">{o.place}</strong>
                         </span>
                       </p>
-                      {o.status !== "hoan-thanh" && o.status !== "da-huy" && (
+                      {o.status !== "completed" && o.status !== "cancelled" && (
                         <div className="flex items-center gap-2">
                           <SafeImage
                             src={images.pharmacist_avatar}
@@ -264,13 +265,13 @@ function DemoOrders() {
 
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="mr-1 text-right">
-                        <p className="text-[11px] text-pe-muted">Tổng tiền</p>
-                        <p className="text-xl font-extrabold text-pe-teal tabular-nums">
+                        <p className="text-xs text-pe-muted">Tổng tiền</p>
+                        <p className="text-xl font-bold text-pe-teal tabular-nums">
                           {money(total)}
                         </p>
                       </div>
 
-                      {o.status === "dang-chuan-bi" && (
+                      {o.status === "preparing" && (
                         <button
                           type="button"
                           onClick={() => cancelDemoOrder(o.id)}
@@ -279,17 +280,18 @@ function DemoOrders() {
                           Hủy đơn
                         </button>
                       )}
-                      {o.status !== "hoan-thanh" && o.status !== "da-huy" && (
-                        <Link
-                          href="/tu-van"
+                      {o.status !== "completed" && o.status !== "cancelled" && (
+                        <button
+                          type="button"
+                          onClick={requestOpenConsultation}
                           className="btn btn-outline min-h-9 rounded-full px-4 text-xs font-bold"
                         >
                           <MessageCircle aria-hidden className="size-3.5" /> Nhắn dược sĩ
-                        </Link>
+                        </button>
                       )}
                       {firstSlug && (
                         <Link
-                          href={`/tra-cuu/${firstSlug}`}
+                          href={`/medicines/${firstSlug}`}
                           className="btn btn-outline min-h-9 rounded-full border-pe-teal/40 px-4 text-xs font-bold text-pe-teal hover:bg-pe-teal-soft"
                         >
                           Xem thuốc

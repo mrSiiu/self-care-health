@@ -36,17 +36,17 @@ type BackendStatus = "checking" | "online" | "offline";
 
 /** Lý do tài khoản demo chưa vào được; `null` là vào được */
 function blockedReason(a: Account) {
-  if (a.state === "cho-xac-minh")
+  if (a.state === "pending_verification")
     return "Tài khoản đang chờ quản trị viên xác minh chứng chỉ hành nghề. Bạn sẽ đăng nhập được sau khi xác minh xong.";
-  if (a.state === "da-khoa") return "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.";
-  if (a.role === "nguoi-dung" && a.name !== PROFILE.name)
+  if (a.state === "suspended") return "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.";
+  if (a.role === "customer" && a.name !== PROFILE.name)
     return `Tài khoản này chưa có dữ liệu minh họa. Hãy dùng tài khoản của ${PROFILE.name}.`;
   return null;
 }
 
 function buildAuthHref(mode: AuthModeTab, nextPath: string | null) {
-  const base = mode === "register" ? "/dang-ky" : "/dang-nhap";
-  return nextPath ? `${base}?tiep=${encodeURIComponent(nextPath)}` : base;
+  const base = mode === "register" ? "/register" : "/login";
+  return nextPath ? `${base}?next=${encodeURIComponent(nextPath)}` : base;
 }
 
 /** Minh họa lọ thuốc, vỉ viên và viên nang tự thiết kế cho Trạm Thuốc Xa Nhà */
@@ -83,7 +83,7 @@ function AuthMedicineArt() {
       <rect x="17" y="42" width="22" height="28" rx="2" fill="#ffffff" />
       <rect x="22" y="49" width="11" height="3" rx="1.5" fill="#d9e8e5" />
       <rect x="22" y="55" width="9" height="3" rx="1.5" fill="#d9e8e5" />
-      <rect x="22" y="61" width="12" height="3" rx="1.5" fill="#10847e" opacity="0.5" />
+      <rect x="22" y="61" width="12" height="3" rx="1.5" fill="#1e3a8a" opacity="0.5" />
 
       {/* Viên nang trước mặt */}
       <g transform="translate(56 71) rotate(-32)">
@@ -94,7 +94,7 @@ function AuthMedicineArt() {
       <g transform="translate(65 81) rotate(-6)">
         <rect x="0" y="0" width="24" height="10" rx="5" fill="#ffffff" />
         <path d="M12 0H19C21.76 0 24 2.24 24 5C24 7.76 21.76 10 19 10H12V0Z" fill="#ef5b6c" />
-        <rect x="3" y="2" width="6" height="2" rx="1" fill="#e6f4f3" />
+        <rect x="3" y="2" width="6" height="2" rx="1" fill="#eff6ff" />
       </g>
     </svg>
   );
@@ -137,10 +137,10 @@ export function AuthPanel({
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams(window.location.search);
-    const tiep = params.get("tiep");
+    const nextParam = params.get("next");
 
     Promise.resolve().then(() => {
-      if (active) setNextPath(tiep);
+      if (active) setNextPath(nextParam);
     });
 
     apiCheckHealth().then((ok) => {
@@ -174,7 +174,7 @@ export function AuthPanel({
       onSuccess(role);
       return;
     }
-    router.push(landingPath(role, new URLSearchParams(window.location.search).get("tiep")));
+    router.push(landingPath(role, new URLSearchParams(window.location.search).get("next")));
   }
 
   function enterDemo(a: Account) {
@@ -258,7 +258,7 @@ export function AuthPanel({
   return (
     <div className="flex h-full flex-col bg-white">
       {/* Header chuyển sắc mint-teal giống PharmEasy */}
-      <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#19c39e] via-[#129b88] to-[#0e7c76] px-6 pt-11 pb-8 text-white">
+      <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-pe-teal via-pe-teal-dark to-pe-teal-deep px-6 pt-11 pb-8 text-white">
         {onClose && (
           <button
             type="button"
@@ -349,7 +349,7 @@ export function AuthPanel({
 
           <span
             className={cx(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
               backendStatus === "online"
                 ? "bg-pe-success-soft text-pe-success"
                 : backendStatus === "offline"
@@ -511,7 +511,7 @@ export function AuthPanel({
                     />
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-pe-muted">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-pe-muted">
                   <span>8+ ký tự ({strength.bytes}/72 byte UTF-8)</span>
                   {strength.label && (
                     <span className={cx("font-semibold", strengthTextColor)}>{strength.label}</span>
@@ -579,7 +579,7 @@ export function AuthPanel({
           )}
 
           {mode === "register" && (
-            <p className="text-[11px] leading-4.5 text-pe-muted">
+            <p className="text-xs leading-4.5 text-pe-muted">
               Tài khoản mới nhận vai trò <strong className="text-pe-ink">Khách hàng</strong>. Tài khoản{" "}
               <strong className="text-pe-ink">Dược sĩ</strong> do quản trị viên xác minh trong CSDL.
             </p>
@@ -624,7 +624,7 @@ export function AuthPanel({
 
           {demoOpen && (
             <div className="mt-3 space-y-2.5">
-              <p className="text-[11px] text-pe-muted">
+              <p className="text-xs text-pe-muted">
                 Chế độ minh họa cục bộ trên trình duyệt. Mật khẩu chung:{" "}
                 <strong className="text-pe-ink">{DEMO_PASSWORD}</strong>.
               </p>
@@ -641,7 +641,7 @@ export function AuthPanel({
                         <strong className="block truncate text-xs font-semibold text-pe-ink">
                           {ROLES[a.role].label}: {a.name}
                         </strong>
-                        <span className="block truncate text-[11px] text-pe-muted">{desc}</span>
+                        <span className="block truncate text-xs text-pe-muted">{desc}</span>
                       </span>
                     </button>
                   </li>

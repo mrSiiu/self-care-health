@@ -11,9 +11,12 @@ import {
   ShieldCheck,
   X,
 } from "@/components/ui/icons";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Notice } from "@/components/ui";
+import {
+  OPEN_CONSULTATION_EVENT,
+  requestOpenConsultation,
+} from "@/features/consultation/consultation-widget";
 import {
   ApiError,
   apiCreateChatSession,
@@ -22,6 +25,7 @@ import {
   apiSendChatMessage,
 } from "@/lib/api-client";
 import { newId } from "@/lib/id";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cx } from "@/lib/utils";
 import { useStore } from "@/store";
 import {
@@ -36,7 +40,7 @@ import {
   type IntakeSummaryItem,
 } from "./intake-engine";
 
-export const OPEN_ASSISTANT_EVENT = "tram-thuoc:open-assistant";
+export const OPEN_ASSISTANT_EVENT = "pharmacy:open-assistant";
 
 export function requestOpenAssistant() {
   if (typeof window !== "undefined") {
@@ -76,7 +80,7 @@ function createInitialLocalSession(): { state: IntakeState; entries: TurnEntry[]
  */
 export function AssistantWidget() {
   const { patch, notify, authMode, apiToken, account } = useStore();
-  const useBackend = authMode === "api" && !!apiToken && account?.role === "nguoi-dung";
+  const useBackend = authMode === "api" && !!apiToken && account?.role === "customer";
 
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<{ state: IntakeState; entries: TurnEntry[] }>(
@@ -93,6 +97,9 @@ export function AssistantWidget() {
   const [previewSummary, setPreviewSummary] = useState<IntakeSummaryItem[] | null>(null);
   const [shared, setShared] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(dialogRef, open);
 
   const startBackendSession = useCallback(async () => {
     if (!apiToken) return;
@@ -137,8 +144,13 @@ export function AssistantWidget() {
 
   useEffect(() => {
     const onOpen = () => openDrawer();
+    const onConsultationOpen = () => setOpen(false);
     window.addEventListener(OPEN_ASSISTANT_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+    window.addEventListener(OPEN_CONSULTATION_EVENT, onConsultationOpen);
+    return () => {
+      window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+      window.removeEventListener(OPEN_CONSULTATION_EVENT, onConsultationOpen);
+    };
   }, [openDrawer]);
 
   useEffect(() => {
@@ -314,7 +326,7 @@ export function AssistantWidget() {
     patch((s) => ({
       chat: [
         ...s.chat,
-        { id: newId("c"), from: "nguoi-dung", text: summaryText, at: `Hôm nay, ${at}` },
+        { id: newId("c"), from: "customer", text: summaryText, at: `Hôm nay, ${at}` },
       ],
     }));
     setShared(true);
@@ -330,22 +342,33 @@ export function AssistantWidget() {
           type="button"
           onClick={openDrawer}
           aria-label="Mở trợ lý hỏi đáp AI"
-          className="fixed right-4 bottom-5 z-40 inline-flex min-h-13 items-center gap-2.5 rounded-full bg-pe-teal px-5 py-3 font-semibold text-white shadow-elevated transition-transform hover:scale-[1.02] hover:bg-pe-teal-dark sm:right-6 sm:bottom-6"
+          title="Trợ lý hỏi đáp AI"
+          className="group fixed right-4 bottom-5 z-40 grid size-14 place-items-center rounded-full bg-pe-teal text-white shadow-elevated ring-2 ring-white transition-transform hover:scale-105 hover:bg-pe-teal-dark sm:right-6 sm:bottom-6"
         >
-          <Bot aria-hidden className="size-5 shrink-0" />
-          <span>Trợ lý hỏi đáp</span>
-          <span className="hidden rounded-md bg-white/15 px-1.5 py-0.5 text-xs font-medium sm:inline">
+          <Bot aria-hidden className="size-6 shrink-0" />
+          <span
+            aria-hidden
+            className="absolute -top-1 -right-1 rounded-full bg-pe-cyan px-1.5 py-0.5 text-xs leading-none font-bold text-pe-ink ring-2 ring-white"
+          >
             AI
+          </span>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute right-full mr-3 rounded-full bg-pe-teal-deep px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow-elevated transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            Trợ lý hỏi đáp AI
           </span>
         </button>
       )}
 
       {open && (
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="assistant-dialog-title"
-          className="fixed inset-x-3 bottom-3 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-card border border-pe-border bg-white shadow-elevated sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[420px] sm:max-h-[min(680px,86dvh)]"
+          className="fixed inset-x-3 bottom-3 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-card border border-pe-border bg-white shadow-elevated focus:outline-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[420px] sm:max-h-[min(680px,86dvh)]"
         >
           <div className="border-b border-pe-border bg-pe-teal p-4 text-white">
             <div className="flex items-start justify-between gap-3">
@@ -487,14 +510,17 @@ export function AssistantWidget() {
                           : "Bản tóm tắt đã được gửi sang khung nhắn tin với dược sĩ."}
                       </span>
                     </Notice>
-                    <Link
-                      href="/tu-van"
-                      onClick={() => setOpen(false)}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        requestOpenConsultation();
+                      }}
                       className="btn btn-teal w-full text-sm"
                     >
                       <MessageCircle aria-hidden className="size-4" /> Mở mục Tư vấn dược sĩ
                       <ArrowRight aria-hidden className="size-4" />
-                    </Link>
+                    </button>
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-col gap-2">
@@ -549,13 +575,16 @@ export function AssistantWidget() {
               >
                 Xem trước tóm tắt & gặp dược sĩ
               </button>
-              <Link
-                href="/tu-van"
-                onClick={() => setOpen(false)}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  requestOpenConsultation();
+                }}
                 className="inline-flex items-center gap-1 font-medium text-pe-muted hover:text-pe-teal"
               >
                 <MessageCircle aria-hidden className="size-3.5" /> Gặp dược sĩ
-              </Link>
+              </button>
             </div>
           </div>
         </div>

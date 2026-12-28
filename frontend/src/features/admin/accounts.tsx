@@ -8,7 +8,7 @@ import type { Account } from "@/types";
 
 export function AdminAccounts() {
   const { account, accounts, patch, notify } = useStore();
-  const waiting = accounts.filter((a) => a.state === "cho-xac-minh");
+  const waiting = accounts.filter((a) => a.state === "pending_verification");
   const set = (a: Account, state: Account["state"], msg: string) => {
     patch((s) => ({ accounts: s.accounts.map((x) => (x.id === a.id ? { ...x, state } : x)) }));
     notify(msg);
@@ -39,10 +39,10 @@ export function AdminAccounts() {
               </p>
               <p className="text-pe-muted">Đối chiếu bản scan với cơ quan cấp trước khi xác minh.</p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <button className="btn btn-teal" onClick={() => set(a, "hoat-dong", `Đã xác minh ${a.name}`)}>
+                <button className="btn btn-teal" onClick={() => set(a, "active", `Đã xác minh ${a.name}`)}>
                   Xác minh
                 </button>
-                <button className="btn btn-outline" onClick={() => set(a, "da-khoa", `Đã từ chối ${a.name}`)}>
+                <button className="btn btn-outline" onClick={() => set(a, "suspended", `Đã từ chối ${a.name}`)}>
                   Từ chối
                 </button>
               </div>
@@ -52,7 +52,7 @@ export function AdminAccounts() {
       </section>
       <section className="mt-10">
         <h2 className="mb-4 text-2xl font-semibold">Tất cả tài khoản</h2>
-        <Card className="overflow-x-auto !p-0">
+        <Card className="overflow-x-auto p-0!">
           <table className="w-full min-w-[720px] text-left">
             <thead className="bg-pe-teal-soft">
               <tr>
@@ -77,9 +77,9 @@ export function AdminAccounts() {
                   </td>
                   <td className="px-5 py-3">{ROLES[a.role].label}</td>
                   <td className="px-5 py-3">
-                    {a.state === "hoat-dong" ? (
+                    {a.state === "active" ? (
                       <Badge tone="teal">Hoạt động</Badge>
-                    ) : a.state === "cho-xac-minh" ? (
+                    ) : a.state === "pending_verification" ? (
                       <Badge tone="amber">Chờ xác minh</Badge>
                     ) : (
                       <Badge tone="danger">Đã khóa</Badge>
@@ -88,18 +88,18 @@ export function AdminAccounts() {
                   <td className="px-5 py-3">
                     {a.id === account?.id ? (
                       <span className="text-pe-muted">Tài khoản của bạn</span>
-                    ) : a.state === "hoat-dong" ? (
+                    ) : a.state === "active" ? (
                       <button
                         className="btn btn-quiet -ml-3"
-                        onClick={() => set(a, "da-khoa", `Đã khóa ${a.name}`)}
+                        onClick={() => set(a, "suspended", `Đã khóa ${a.name}`)}
                       >
                         Khóa
                       </button>
-                    ) : a.state === "da-khoa" ? (
+                    ) : a.state === "suspended" ? (
                       <button
                         className="btn btn-quiet -ml-3"
                         onClick={() =>
-                          set(a, a.license ? "cho-xac-minh" : "hoat-dong", `Đã mở lại ${a.name}`)
+                          set(a, a.license ? "pending_verification" : "active", `Đã mở lại ${a.name}`)
                         }
                       >
                         {a.license ? "Xét lại hồ sơ" : "Mở khóa"}

@@ -32,6 +32,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,8 +57,29 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (activeIdx >= 0 && suggestions[activeIdx]) {
+      setFocused(false);
+      setActiveIdx(-1);
+      router.push(`/medicines/${suggestions[activeIdx].slug}`);
+      return;
+    }
     setFocused(false);
-    router.push(trimmed ? `/tra-cuu?q=${encodeURIComponent(trimmed)}` : "/tra-cuu");
+    setActiveIdx(-1);
+    router.push(trimmed ? `/medicines?q=${encodeURIComponent(trimmed)}` : "/medicines");
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!focused || suggestions.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+    } else if (e.key === "Escape") {
+      setFocused(false);
+      setActiveIdx(-1);
+    }
   }
 
   return (
@@ -74,10 +96,17 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
             aria-controls="header-search-popover"
             aria-autocomplete="list"
             aria-expanded={focused}
+            aria-activedescendant={
+              focused && activeIdx >= 0 && suggestions[activeIdx]
+                ? `header-suggestion-${activeIdx}`
+                : undefined
+            }
             value={query}
             onFocus={() => setFocused(true)}
+            onKeyDown={handleKeyDown}
             onChange={(e) => {
               setQuery(e.target.value);
+              setActiveIdx(-1);
               setFocused(true);
             }}
             placeholder="Tìm tên thuốc, hoạt chất, số đăng ký..."
@@ -86,7 +115,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
         </label>
 
         <Link
-          href="/gui-don"
+          href="/submit-prescription"
           onClick={() => setFocused(false)}
           title="Gửi ảnh đơn thuốc"
           aria-label="Gửi ảnh đơn thuốc"
@@ -111,7 +140,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
           type="submit"
           aria-label="Tìm kiếm"
           title="Tìm kiếm"
-          className="ml-1 grid size-10 shrink-0 place-items-center rounded-full bg-pe-teal text-white transition-colors hover:bg-pe-teal-hover"
+          className="ml-1 grid size-10 shrink-0 place-items-center rounded-full bg-pe-teal text-white transition-colors hover:bg-pe-teal-dark"
         >
           <Search aria-hidden className="size-4.5" />
         </button>
@@ -127,7 +156,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
         >
           {trimmed.length === 0 ? (
             <div className="p-4">
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-pe-muted">
+              <div className="flex items-center gap-3 text-xs font-semibold text-pe-muted">
                 <span aria-hidden className="h-px flex-1 bg-pe-border" />
                 <span>Hoặc thực hiện nhanh qua</span>
                 <span aria-hidden className="h-px flex-1 bg-pe-border" />
@@ -146,7 +175,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
                   Trợ lý hỏi đáp AI
                 </button>
                 <Link
-                  href="/gui-don"
+                  href="/submit-prescription"
                   onClick={() => setFocused(false)}
                   className="flex min-h-11 items-center justify-center gap-2 rounded-field border border-pe-border bg-white px-3 text-sm font-semibold text-pe-ink transition-colors hover:border-pe-teal hover:bg-pe-teal-soft hover:text-pe-teal"
                 >
@@ -161,7 +190,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
                   {POPULAR_KEYWORDS.map((kw) => (
                     <Link
                       key={kw}
-                      href={`/tra-cuu?q=${encodeURIComponent(kw)}`}
+                      href={`/medicines?q=${encodeURIComponent(kw)}`}
                       onClick={() => setFocused(false)}
                       className="rounded-full bg-pe-surface px-3 py-1 text-xs font-medium text-pe-ink transition-colors hover:bg-pe-teal-soft hover:text-pe-teal"
                     >
@@ -171,20 +200,34 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
                 </div>
               </div>
 
-              <p className="mt-3 border-t border-pe-border pt-2.5 text-center text-[11px] text-pe-muted">
+              <p className="mt-3 border-t border-pe-border pt-2.5 text-center text-xs text-pe-muted">
                 Dữ liệu minh họa · Thuốc kê đơn cần đơn bác sĩ còn hạn &le; 5 ngày và nhận tại nhà thuốc.
               </p>
             </div>
           ) : suggestions.length > 0 ? (
             <ul className="divide-y divide-pe-border">
-              {suggestions.map((med) => {
+              {suggestions.map((med, idx) => {
                 const inStock = activeBranch.stock.includes(med.slug);
+                const highlighted = idx === activeIdx;
                 return (
-                  <li key={med.slug}>
+                  <li
+                    key={med.slug}
+                    id={`header-suggestion-${idx}`}
+                    role="option"
+                    aria-selected={highlighted}
+                  >
                     <Link
-                      href={`/tra-cuu/${med.slug}`}
-                      onClick={() => setFocused(false)}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 hover:bg-pe-teal-soft"
+                      href={`/medicines/${med.slug}`}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onClick={() => {
+                        setFocused(false);
+                        setActiveIdx(-1);
+                      }}
+                      className={
+                        highlighted
+                          ? "flex flex-wrap items-center justify-between gap-3 bg-pe-teal-soft px-4 py-2.5"
+                          : "flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 hover:bg-pe-teal-soft"
+                      }
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +246,7 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
               })}
               <li>
                 <Link
-                  href={`/tra-cuu?q=${encodeURIComponent(trimmed)}`}
+                  href={`/medicines?q=${encodeURIComponent(trimmed)}`}
                   onClick={() => setFocused(false)}
                   className="block px-4 py-2.5 text-center text-xs font-bold text-pe-teal hover:bg-pe-teal-soft"
                 >

@@ -5,10 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Bot,
   CalendarClock,
+  CalendarPlus,
   ChevronDown,
-  ChevronRight,
-  Clock,
+  Droplets,
   FileText,
+  FileUp,
+  HeartPulse,
+  IdCard,
   LogIn,
   LogOut,
   MapPin,
@@ -16,8 +19,10 @@ import {
   Package,
   Pill,
   RotateCcw,
+  ShieldCheck,
   ShoppingCart,
-  UserPlus,
+  Sparkles,
+  Thermometer,
   UserRound,
   Users,
   X,
@@ -25,9 +30,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAIN_NAV, MORE_NAV, ROLES, type NavItem } from "@/config/nav";
 import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
+import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
 import { requestOpenAuth } from "@/features/auth/auth-drawer";
 import { requestOpenCart } from "@/features/orders/cart-drawer";
-import { BRANCH_CHANGE_EVENT, dispatchBranchChange } from "@/features/home/pharmacy-hub";
+import { BRANCH_CHANGE_EVENT } from "@/features/home/pharmacy-hub";
 import { PHARMACIES } from "@/mocks";
 import { useStore } from "@/store";
 import { cx } from "@/lib/utils";
@@ -35,14 +41,15 @@ import { HeaderSearch, POPULAR_KEYWORDS } from "./header-search";
 import { Logo } from "./logo";
 
 type Panel =
-  | "branch"
   | "account"
   | "mobile"
-  | "lookup"
-  | "categories"
+  | "supplements"
+  | "derma"
+  | "medicines"
+  | "personal"
+  | "devices"
+  | "health"
   | "rx"
-  | "cabinet"
-  | "tools"
   | null;
 
 export function SiteHeader() {
@@ -61,8 +68,8 @@ export function SiteHeader() {
   const lastScrollY = useRef(0);
 
   const count = cart.reduce((n, i) => n + i.qty, 0);
-  const isUser = account?.role === "nguoi-dung";
-  const isStaff = !!account && account.role !== "nguoi-dung";
+  const isUser = account?.role === "customer";
+  const isStaff = !!account && account.role !== "customer";
   const pending = !ready && "invisible";
   const activeBranch = PHARMACIES.find((p) => p.id === branchId) ?? PHARMACIES[0];
   const groups = [...new Set(visibleMedicines.map((m) => m.group))];
@@ -119,23 +126,33 @@ export function SiteHeader() {
 
   const toggle = (p: Panel) => setOpen(open === p ? null : p);
   const active = (href: string) =>
-    ["/", "/quan-tri"].includes(href) ? pathname === href : pathname.startsWith(href);
+    ["/", "/admin", "/account"].includes(href)
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
   const leave = () => {
     signOut();
     setOpen(null);
-    router.push("/dang-nhap");
-  };
-  const selectBranch = (id: string) => {
-    setBranchId(id);
-    dispatchBranchChange(id);
-    setOpen(null);
+    router.push("/login");
   };
 
-  const navLinkCls = (isActive?: boolean) =>
-    cx(
-      "inline-flex h-full items-center gap-1 border-b-2 border-transparent px-1 text-sm font-medium whitespace-nowrap text-pe-ink transition-colors hover:text-pe-teal",
-      isActive && "border-pe-teal font-semibold text-pe-teal",
+  const navLinkCls = (isActive?: boolean, tone: "default" | "prescription" = "default") => {
+    const base =
+      "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-colors";
+    if (tone === "prescription") {
+      return cx(
+        base,
+        isActive
+          ? "bg-pe-cyan text-pe-ink shadow-xs ring-1 ring-pe-cyan"
+          : "bg-pe-tint text-pe-ink ring-1 ring-pe-cyan/35 hover:bg-pe-cyan hover:text-pe-ink",
+      );
+    }
+    return cx(
+      base,
+      isActive
+        ? "bg-pe-teal text-white shadow-xs hover:bg-pe-teal-dark hover:text-white"
+        : "text-pe-body hover:bg-pe-teal-soft hover:text-pe-teal",
     );
+  };
 
   const dropdownItemCls = (isActive?: boolean) =>
     cx(
@@ -166,7 +183,7 @@ export function SiteHeader() {
           <p className="truncate font-semibold text-pe-ink">{account.name}</p>
           <span
             className={cx(
-              "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+              "shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold",
               authMode === "api"
                 ? "bg-pe-success-soft text-pe-success"
                 : "bg-pe-amber-soft text-pe-amber",
@@ -181,9 +198,9 @@ export function SiteHeader() {
       </div>
 
       <Link
-        href="/tai-khoan"
+        href="/account"
         onClick={() => setOpen(null)}
-        className={dropdownItemCls(active("/tai-khoan"))}
+        className={dropdownItemCls(pathname === "/account" || pathname === "/account/profile")}
       >
         <UserRound aria-hidden className="size-4.5 text-pe-teal" /> Thông tin cá nhân
       </Link>
@@ -191,54 +208,77 @@ export function SiteHeader() {
       {isUser ? (
         <>
           <Link
-            href="/don-cua-toi"
+            href="/account/orders"
             onClick={() => setOpen(null)}
-            className={dropdownItemCls(active("/don-cua-toi"))}
+            className={dropdownItemCls(active("/account/orders") || active("/orders"))}
           >
             <Package aria-hidden className="size-4.5 text-pe-teal" /> Đơn hàng của tôi
           </Link>
           <Link
-            href="/tai-khoan#dia-chi"
+            href="/account/prescriptions"
             onClick={() => setOpen(null)}
-            className={dropdownItemCls()}
+            className={dropdownItemCls(active("/account/prescriptions") || active("/prescriptions"))}
           >
-            <MapPin aria-hidden className="size-4.5 text-pe-teal" /> Sổ địa chỉ nhận hàng
+            <FileText aria-hidden className="size-4.5 text-pe-teal" /> Đơn thuốc của tôi
           </Link>
           <Link
-            href="/lich-nhac"
+            href="/account/addresses"
             onClick={() => setOpen(null)}
-            className={dropdownItemCls(active("/lich-nhac"))}
+            className={dropdownItemCls(active("/account/addresses"))}
+          >
+            <MapPin aria-hidden className="size-4.5 text-pe-teal" /> Quản lý sổ địa chỉ
+          </Link>
+          <Link
+            href="/account/reminders"
+            onClick={() => setOpen(null)}
+            className={dropdownItemCls(active("/account/reminders") || active("/reminders"))}
           >
             <CalendarClock aria-hidden className="size-4.5 text-pe-teal" /> Lịch nhắc uống thuốc
           </Link>
           <Link
-            href="/tu-thuoc"
+            href="/account/cabinet"
             onClick={() => setOpen(null)}
-            className={dropdownItemCls(active("/tu-thuoc"))}
+            className={dropdownItemCls(active("/account/cabinet") || active("/cabinet"))}
           >
             <Pill aria-hidden className="size-4.5 text-pe-teal" /> Tủ thuốc của tôi
           </Link>
           <Link
-            href="/vi-don"
+            href="/account/refills"
             onClick={() => setOpen(null)}
-            className={dropdownItemCls(active("/vi-don"))}
+            className={dropdownItemCls(active("/account/refills") || active("/refills"))}
           >
-            <FileText aria-hidden className="size-4.5 text-pe-teal" /> Đơn thuốc của tôi
+            <CalendarPlus aria-hidden className="size-4.5 text-pe-teal" /> Lịch tái khám &amp; sắp hết
+          </Link>
+          <Link
+            href="/account/health-profile"
+            onClick={() => setOpen(null)}
+            className={dropdownItemCls(active("/account/health-profile"))}
+          >
+            <IdCard aria-hidden className="size-4.5 text-pe-teal" /> Hồ sơ sức khỏe &amp; Chia sẻ
           </Link>
         </>
       ) : (
-        MAIN_NAV[account.role]
-          .filter((item) => item.href !== "/")
-          .map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setOpen(null)}
-              className={dropdownItemCls(active(href))}
-            >
-              <Icon aria-hidden className="size-4.5 text-pe-teal" /> {label}
-            </Link>
-          ))
+        <>
+          <Link
+            href="/account/addresses"
+            onClick={() => setOpen(null)}
+            className={dropdownItemCls(active("/account/addresses"))}
+          >
+            <MapPin aria-hidden className="size-4.5 text-pe-teal" /> Quản lý sổ địa chỉ
+          </Link>
+          {MAIN_NAV[account.role]
+            .filter((item) => item.href !== "/")
+            .map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setOpen(null)}
+                className={dropdownItemCls(active(href))}
+              >
+                <Icon aria-hidden className="size-4.5 text-pe-teal" /> {label}
+              </Link>
+            ))}
+        </>
       )}
 
       <div className="my-1.5 border-t border-pe-border" />
@@ -268,7 +308,7 @@ export function SiteHeader() {
       <button
         type="button"
         onClick={leave}
-        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-coral-soft hover:text-pe-danger"
+        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-danger-soft hover:text-pe-danger"
       >
         <LogOut aria-hidden className="size-4.5 text-pe-muted" /> Đăng xuất
       </button>
@@ -283,65 +323,11 @@ export function SiteHeader() {
         isHidden && "pointer-events-none -translate-y-full",
       )}
     >
-      {/* Hàng 1: Thanh tiện ích trên cùng (Logo | Chi nhánh | Tìm kiếm | Tài khoản · Giỏ hàng) + Tìm phổ biến */}
+      {/* Hàng 1: Thanh tiện ích chính (Logo | Tìm kiếm | Tài khoản · Giỏ hàng) + Tìm phổ biến */}
       <div className="relative z-30 border-b border-pe-border bg-white">
-        <div className="mx-auto max-w-[1440px] px-4 pt-5 pb-3.5 sm:px-6 lg:pt-6 lg:pb-4">
+        <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-3.5 sm:px-6 lg:pt-5 lg:pb-4">
           <div className="flex items-center justify-between gap-5 lg:gap-7">
           <Logo note="Dữ liệu minh họa" />
-
-          {/* Vạch ngăn và bộ chọn chi nhánh */}
-          <span aria-hidden className="hidden h-7 w-px bg-pe-border sm:block" />
-          <div className="relative hidden shrink-0 sm:block">
-            <p className="text-[11px] leading-4 text-pe-muted">Nhận / giao từ</p>
-            <button
-              type="button"
-              onClick={() => toggle("branch")}
-              aria-expanded={open === "branch"}
-              className="inline-flex items-center gap-1 text-sm font-semibold text-pe-ink hover:text-pe-teal"
-            >
-              <span className="max-w-[140px] truncate">{activeBranch.name}</span>
-              <ChevronRight
-                aria-hidden
-                className={cx(
-                  "size-4 shrink-0 text-pe-muted transition-transform",
-                  open === "branch" && "rotate-90",
-                )}
-              />
-            </button>
-            {open === "branch" && (
-              <div className="absolute left-0 z-30 mt-3 w-80 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
-                <p className="px-3 pt-1.5 pb-1 text-xs font-semibold text-pe-muted">
-                  Chọn chi nhánh nhà thuốc (minh họa)
-                </p>
-                {PHARMACIES.map((p) => {
-                  const selected = p.id === activeBranch.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => selectBranch(p.id)}
-                      className={cx(
-                        "flex w-full items-start gap-2.5 rounded-field px-3 py-2.5 text-left transition-colors hover:bg-pe-teal-soft",
-                        selected && "bg-pe-teal-soft",
-                      )}
-                    >
-                      <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-pe-teal" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-pe-ink">{p.name}</span>
-                        <span className="block text-xs text-pe-muted">{p.address}</span>
-                        <span className="mt-0.5 inline-flex items-center gap-2 text-xs text-pe-muted tabular-nums">
-                          <span>{p.distanceKm.toLocaleString("vi-VN")} km</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock aria-hidden className="size-3" /> {p.hours}
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
           {/* Thanh tìm kiếm toàn cục trên Navbar (desktop) */}
           <div className="hidden min-w-0 flex-1 lg:block">
@@ -350,29 +336,19 @@ export function SiteHeader() {
 
           {/* Cụm thao tác bên phải */}
           <div className={cx("ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3", pending)}>
-            {/* Tài khoản / Đăng nhập & Đăng ký */}
+            {/* Tài khoản / Đăng nhập */}
             {!account ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => requestOpenAuth("login")}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-field px-2 text-sm font-medium whitespace-nowrap text-pe-ink hover:text-pe-teal"
-                >
-                  <UserRound aria-hidden className="size-5 text-pe-ink" strokeWidth={1.6} />
-                  <span className="hidden items-center gap-1.5 sm:inline-flex">
-                    Đăng nhập
-                    <span aria-hidden className="size-1.5 rounded-full bg-pe-coral" />
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => requestOpenAuth("register")}
-                  className="hidden min-h-9 items-center gap-1.5 rounded-field border border-pe-teal/30 bg-pe-teal-soft px-3 text-sm font-semibold whitespace-nowrap text-pe-teal transition-colors hover:border-pe-teal hover:bg-pe-teal hover:text-white sm:inline-flex"
-                >
-                  <UserPlus aria-hidden className="size-4" />
-                  Đăng ký
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => requestOpenAuth("login")}
+                className="inline-flex min-h-10 items-center gap-2 rounded-field px-2 text-sm font-medium whitespace-nowrap text-pe-ink hover:text-pe-teal"
+              >
+                <UserRound aria-hidden className="size-5 text-pe-ink" strokeWidth={1.6} />
+                <span className="hidden items-center gap-1.5 sm:inline-flex">
+                  Đăng nhập
+                  <span aria-hidden className="size-1.5 rounded-full bg-pe-coral" />
+                </span>
+              </button>
             ) : (
               <div className="relative hidden sm:block">
                 <button
@@ -411,7 +387,7 @@ export function SiteHeader() {
                 type="button"
                 onClick={requestOpenCart}
                 aria-label={`Giỏ hàng, ${count} sản phẩm`}
-                className="relative inline-flex h-10 items-center gap-2 rounded-full bg-pe-teal px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-card transition-colors hover:bg-pe-teal-hover sm:px-4"
+                className="relative inline-flex h-10 items-center gap-2 rounded-full bg-pe-teal px-3.5 text-sm font-semibold whitespace-nowrap text-white shadow-card transition-colors hover:bg-pe-teal-dark sm:px-4"
               >
                 <ShoppingCart aria-hidden className="size-4.5" />
                 <span className="hidden sm:inline">Giỏ hàng</span>
@@ -441,7 +417,7 @@ export function SiteHeader() {
             {POPULAR_KEYWORDS.map((kw) => (
               <Link
                 key={kw}
-                href={`/tra-cuu?q=${encodeURIComponent(kw)}`}
+                href={`/medicines?q=${encodeURIComponent(kw)}`}
                 className="transition-colors hover:text-pe-teal hover:underline"
               >
                 {kw}
@@ -456,119 +432,449 @@ export function SiteHeader() {
         <HeaderSearch activeBranchId={activeBranch.id} />
       </div>
 
-      {/* Hàng 2 (dưới cùng): Thanh danh mục & chức năng */}
-      <div className="relative z-20 hidden border-b border-pe-border bg-white lg:block">
+      {/* Hàng 2 (dưới cùng): Thanh danh mục sản phẩm nhà thuốc dạng pill */}
+      <div className="relative z-20 hidden border-b border-pe-border bg-white/95 backdrop-blur-xs lg:block">
         <nav
           aria-label="Menu danh mục chính"
-          className={cx("mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-4 px-6", pending)}
+          className={cx(
+            "mx-auto flex min-h-12 max-w-7xl items-center justify-center gap-1.5 px-6 py-1.5",
+            pending,
+          )}
         >
           {isStaff && account ? (
-            MAIN_NAV[account.role].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active(item.href) ? "page" : undefined}
-                className={navLinkCls(active(item.href))}
-              >
-                {item.label}
-              </Link>
-            ))
+            MAIN_NAV[account.role].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active(item.href) ? "page" : undefined}
+                  className={navLinkCls(active(item.href))}
+                >
+                  <Icon aria-hidden className="size-3.5" />
+                  {item.label}
+                </Link>
+              );
+            })
           ) : (
             <>
-              {/* Tra cứu thuốc */}
-              <div className="relative h-full">
+              {/* Thực phẩm chức năng */}
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => toggle("lookup")}
-                  aria-expanded={open === "lookup"}
-                  className={navLinkCls(active("/tra-cuu") || active("/kiem-tra-so-dang-ky"))}
+                  onClick={() => toggle("supplements")}
+                  aria-expanded={open === "supplements"}
+                  className={navLinkCls(open === "supplements")}
                 >
-                  Tra cứu thuốc
-                  <ChevronDown
-                    aria-hidden
-                    className={cx("size-3.5 text-pe-muted transition-transform", open === "lookup" && "rotate-180")}
-                  />
-                </button>
-                {open === "lookup" && (
-                  <div className="absolute left-0 z-30 mt-0.5 w-60 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
-                    <Link
-                      href="/tra-cuu"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/tra-cuu"))}
-                    >
-                      Tra cứu toàn bộ thuốc
-                    </Link>
-                    <Link
-                      href="/kiem-tra-so-dang-ky"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/kiem-tra-so-dang-ky"))}
-                    >
-                      Kiểm tra số đăng ký
-                    </Link>
-                  </div>
-                )}
-              </div>
-
-              {/* Nhóm thuốc */}
-              <div className="relative h-full">
-                <button
-                  type="button"
-                  onClick={() => toggle("categories")}
-                  aria-expanded={open === "categories"}
-                  className={navLinkCls(open === "categories")}
-                >
-                  Nhóm thuốc
+                  <Sparkles aria-hidden className="size-3.5" />
+                  Thực phẩm chức năng
                   <ChevronDown
                     aria-hidden
                     className={cx(
-                      "size-3.5 text-pe-muted transition-transform",
-                      open === "categories" && "rotate-180",
+                      "size-3.5 transition-transform",
+                      open === "supplements" ? "rotate-180 text-white/80" : "text-pe-muted",
                     )}
                   />
                 </button>
-                {open === "categories" && (
-                  <div className="absolute left-1/2 z-30 mt-0.5 grid w-[400px] -translate-x-1/2 grid-cols-2 gap-1 rounded-card border border-pe-border bg-white p-3 shadow-elevated">
-                    {groups.map((group) => (
-                      <Link
-                        key={group}
-                        href={`/tra-cuu?nhom=${encodeURIComponent(group)}`}
-                        onClick={() => setOpen(null)}
-                        className={dropdownItemCls()}
-                      >
-                        {group}
-                      </Link>
-                    ))}
+                {open === "supplements" && (
+                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <Link
+                      href="/medicines?category=Vitamin"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Vitamin &amp; Khoáng chất
+                    </Link>
+                    <Link
+                      href="/medicines?q=Vitamin"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Tăng sức đề kháng
+                    </Link>
+                    <Link
+                      href="/medicines?category=Ti%C3%AAu%20h%C3%B3a"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Hỗ trợ tiêu hóa &amp; bù nước
+                    </Link>
+                    <Link
+                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Bổ mắt, mũi, họng
+                    </Link>
+                    <div className="my-1 border-t border-pe-border" />
+                    <Link
+                      href="/medicines?type=otc"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Xem tất cả sản phẩm không kê đơn
+                    </Link>
                   </div>
                 )}
               </div>
 
-              {/* Gửi đơn thuốc */}
+              {/* Dược mỹ phẩm */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => toggle("derma")}
+                  aria-expanded={open === "derma"}
+                  className={navLinkCls(open === "derma")}
+                >
+                  <Droplets aria-hidden className="size-3.5" />
+                  Dược mỹ phẩm
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      "size-3.5 transition-transform",
+                      open === "derma" ? "rotate-180 text-white/80" : "text-pe-muted",
+                    )}
+                  />
+                </button>
+                {open === "derma" && (
+                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <Link
+                      href="/medicines?category=D%E1%BB%8B%20%E1%BB%A9ng"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Chăm sóc da nhạy cảm &amp; dị ứng
+                    </Link>
+                    <Link
+                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Làm sạch &amp; nước muối sinh lý
+                    </Link>
+                    <Link
+                      href="/medicines?q=N%C6%B0%E1%BB%9Bc%20mu%E1%BB%91i"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Chăm sóc họng &amp; răng miệng
+                    </Link>
+                    <div className="my-1 border-t border-pe-border" />
+                    <Link
+                      href="/medicines?type=otc"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Xem tất cả sản phẩm
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Thuốc */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => toggle("medicines")}
+                  aria-expanded={open === "medicines"}
+                  className={navLinkCls(
+                    active("/medicines") ||
+                      active("/registration-check") ||
+                      open === "medicines",
+                  )}
+                >
+                  <Pill aria-hidden className="size-3.5" />
+                  Thuốc
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      "size-3.5 transition-transform",
+                      active("/medicines") ||
+                        active("/registration-check") ||
+                        open === "medicines"
+                        ? "text-white/80"
+                        : "text-pe-muted",
+                      open === "medicines" && "rotate-180",
+                    )}
+                  />
+                </button>
+                {open === "medicines" && (
+                  <div className="absolute left-1/2 z-30 mt-2 w-[440px] -translate-x-1/2 rounded-card border border-pe-border bg-white p-3 shadow-elevated">
+                    <div className="mb-2 grid grid-cols-2 gap-1.5 border-b border-pe-border pb-2">
+                      <Link
+                        href="/medicines?type=otc"
+                        onClick={() => setOpen(null)}
+                        className={dropdownItemCls()}
+                      >
+                        Thuốc không kê đơn
+                      </Link>
+                      <Link
+                        href="/medicines?type=rx"
+                        onClick={() => setOpen(null)}
+                        className={dropdownItemCls()}
+                      >
+                        Thuốc kê đơn
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {groups.map((group) => (
+                        <Link
+                          key={group}
+                          href={`/medicines?category=${encodeURIComponent(group)}`}
+                          onClick={() => setOpen(null)}
+                          className={dropdownItemCls()}
+                        >
+                          {group}
+                        </Link>
+                      ))}
+                    </div>
+                    <div className="mt-2 border-t border-pe-border pt-2">
+                      <Link
+                        href="/registration-check"
+                        onClick={() => setOpen(null)}
+                        className={dropdownItemCls(active("/registration-check"))}
+                      >
+                        Kiểm tra số đăng ký (DAV)
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Chăm sóc cá nhân */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => toggle("personal")}
+                  aria-expanded={open === "personal"}
+                  className={navLinkCls(
+                    active("/cabinet") ||
+                      active("/reminders") ||
+                      active("/refills") ||
+                      active("/travel") ||
+                      open === "personal",
+                  )}
+                >
+                  <ShieldCheck aria-hidden className="size-3.5" />
+                  Chăm sóc cá nhân
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      "size-3.5 transition-transform",
+                      active("/cabinet") ||
+                        active("/reminders") ||
+                        active("/refills") ||
+                        active("/travel") ||
+                        open === "personal"
+                        ? "text-white/80"
+                        : "text-pe-muted",
+                      open === "personal" && "rotate-180",
+                    )}
+                  />
+                </button>
+                {open === "personal" && (
+                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <Link
+                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Vệ sinh mắt, mũi, họng
+                    </Link>
+                    <Link
+                      href="/cabinet"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/cabinet"))}
+                    >
+                      Tủ thuốc gia đình
+                    </Link>
+                    <Link
+                      href="/reminders"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/reminders"))}
+                    >
+                      Lịch nhắc uống thuốc
+                    </Link>
+                    <Link
+                      href="/refills"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/refills"))}
+                    >
+                      Sắp hết &amp; tái khám
+                    </Link>
+                    <Link
+                      href="/travel"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/travel"))}
+                    >
+                      Thuốc mang đi nước ngoài
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Thiết bị y tế */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => toggle("devices")}
+                  aria-expanded={open === "devices"}
+                  className={navLinkCls(
+                    active("/emergency-card") ||
+                      active("/care-circle") ||
+                      open === "devices",
+                  )}
+                >
+                  <Thermometer aria-hidden className="size-3.5" />
+                  Thiết bị y tế
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      "size-3.5 transition-transform",
+                      active("/emergency-card") ||
+                        active("/care-circle") ||
+                        open === "devices"
+                        ? "text-white/80"
+                        : "text-pe-muted",
+                      open === "devices" && "rotate-180",
+                    )}
+                  />
+                </button>
+                {open === "devices" && (
+                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <Link
+                      href="/cabinet"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/cabinet"))}
+                    >
+                      Tủ thuốc &amp; sơ cứu
+                    </Link>
+                    <Link
+                      href="/emergency-card"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/emergency-card"))}
+                    >
+                      Thẻ sức khỏe khẩn cấp
+                    </Link>
+                    <Link
+                      href="/care-circle"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/care-circle"))}
+                    >
+                      Người thân &amp; bác sĩ
+                    </Link>
+                    <Link
+                      href="/medicines"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls()}
+                    >
+                      Tra cứu danh mục tại quầy
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Bệnh & Góc sức khỏe */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => toggle("health")}
+                  aria-expanded={open === "health"}
+                  className={navLinkCls(active("/diseases") || open === "health")}
+                >
+                  <HeartPulse aria-hidden className="size-3.5" />
+                  Bệnh &amp; Góc sức khỏe
+                  <ChevronDown
+                    aria-hidden
+                    className={cx(
+                      "size-3.5 transition-transform",
+                      active("/diseases") || open === "health"
+                        ? "text-white/80"
+                        : "text-pe-muted",
+                      open === "health" && "rotate-180",
+                    )}
+                  />
+                </button>
+                {open === "health" && (
+                  <div className="absolute right-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <Link
+                      href="/diseases"
+                      onClick={() => setOpen(null)}
+                      className={dropdownItemCls(active("/diseases"))}
+                    >
+                      Tra cứu bệnh thường gặp
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(null);
+                        requestOpenConsultation();
+                      }}
+                      className={cx(dropdownItemCls(), "w-full text-left")}
+                    >
+                      Tư vấn dược sĩ
+                    </button>
+                    <div className="my-1 border-t border-pe-border" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(null);
+                        requestOpenAssistant();
+                      }}
+                      className={cx(dropdownItemCls(), "w-full text-left")}
+                    >
+                      <Bot aria-hidden className="size-4 text-pe-teal" />
+                      Hỏi đáp triệu chứng cùng AI
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Gửi đơn thuốc (Cyan role per DESIGN.md) */}
               {isUser ? (
-                <div className="relative h-full">
+                <div className="relative">
                   <button
                     type="button"
                     onClick={() => toggle("rx")}
                     aria-expanded={open === "rx"}
-                    className={navLinkCls(active("/gui-don") || active("/vi-don") || active("/don-cua-toi"))}
+                    className={navLinkCls(
+                      active("/submit-prescription") ||
+                        active("/prescriptions") ||
+                        active("/orders") ||
+                        open === "rx",
+                      "prescription",
+                    )}
                   >
+                    <FileUp aria-hidden className="size-3.5" />
                     Gửi đơn thuốc
                     <ChevronDown
                       aria-hidden
-                      className={cx("size-3.5 text-pe-muted transition-transform", open === "rx" && "rotate-180")}
+                      className={cx(
+                        "size-3.5 text-pe-ink/80 transition-transform",
+                        open === "rx" && "rotate-180",
+                      )}
                     />
                   </button>
                   {open === "rx" && (
-                    <div className="absolute left-0 z-30 mt-0.5 w-52 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
-                      <Link href="/gui-don" onClick={() => setOpen(null)} className={dropdownItemCls(active("/gui-don"))}>
+                    <div className="absolute right-0 z-30 mt-2 w-52 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                      <Link
+                        href="/submit-prescription"
+                        onClick={() => setOpen(null)}
+                        className={dropdownItemCls(active("/submit-prescription"))}
+                      >
                         Gửi đơn mới
                       </Link>
-                      <Link href="/vi-don" onClick={() => setOpen(null)} className={dropdownItemCls(active("/vi-don"))}>
+                      <Link
+                        href="/prescriptions"
+                        onClick={() => setOpen(null)}
+                        className={dropdownItemCls(active("/prescriptions"))}
+                      >
                         Ví đơn thuốc
                       </Link>
                       <Link
-                        href="/don-cua-toi"
+                        href="/orders"
                         onClick={() => setOpen(null)}
-                        className={dropdownItemCls(active("/don-cua-toi"))}
+                        className={dropdownItemCls(active("/orders"))}
                       >
                         Đơn của tôi
                       </Link>
@@ -577,136 +883,14 @@ export function SiteHeader() {
                 </div>
               ) : (
                 <Link
-                  href="/gui-don"
-                  aria-current={active("/gui-don") ? "page" : undefined}
-                  className={navLinkCls(active("/gui-don"))}
+                  href="/submit-prescription"
+                  aria-current={active("/submit-prescription") ? "page" : undefined}
+                  className={navLinkCls(active("/submit-prescription"), "prescription")}
                 >
+                  <FileUp aria-hidden className="size-3.5" />
                   Gửi đơn thuốc
                 </Link>
               )}
-
-              {/* Tư vấn dược sĩ */}
-              <Link
-                href="/tu-van"
-                aria-current={active("/tu-van") ? "page" : undefined}
-                className={navLinkCls(active("/tu-van"))}
-              >
-                Tư vấn dược sĩ
-              </Link>
-
-              {/* Tìm hiểu về bệnh */}
-              <Link
-                href="/benh"
-                aria-current={active("/benh") ? "page" : undefined}
-                className={navLinkCls(active("/benh"))}
-              >
-                Bệnh
-              </Link>
-
-              {/* Tủ thuốc & Lịch nhắc */}
-              <div className="relative h-full">
-                <button
-                  type="button"
-                  onClick={() => toggle("cabinet")}
-                  aria-expanded={open === "cabinet"}
-                  className={navLinkCls(
-                    active("/tong-quan") || active("/tu-thuoc") || active("/lich-nhac") || active("/sap-het"),
-                  )}
-                >
-                  Tủ thuốc & Lịch nhắc
-                  <ChevronDown
-                    aria-hidden
-                    className={cx("size-3.5 text-pe-muted transition-transform", open === "cabinet" && "rotate-180")}
-                  />
-                </button>
-                {open === "cabinet" && (
-                  <div className="absolute left-0 z-30 mt-0.5 w-56 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
-                    <Link
-                      href="/tong-quan"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/tong-quan"))}
-                    >
-                      Tổng quan
-                    </Link>
-                    <Link
-                      href="/tu-thuoc"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/tu-thuoc"))}
-                    >
-                      Tủ thuốc
-                    </Link>
-                    <Link
-                      href="/lich-nhac"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/lich-nhac"))}
-                    >
-                      Lịch nhắc
-                    </Link>
-                    <Link
-                      href="/sap-het"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/sap-het"))}
-                    >
-                      Sắp hết & tái khám
-                    </Link>
-                  </div>
-                )}
-              </div>
-
-              {/* Tiện ích xa nhà */}
-              <div className="relative h-full">
-                <button
-                  type="button"
-                  onClick={() => toggle("tools")}
-                  aria-expanded={open === "tools"}
-                  className={navLinkCls(
-                    active("/mang-di-nuoc-ngoai") || active("/the-khan-cap") || active("/theo-doi"),
-                  )}
-                >
-                  Tiện ích xa nhà
-                  <ChevronDown
-                    aria-hidden
-                    className={cx("size-3.5 text-pe-muted transition-transform", open === "tools" && "rotate-180")}
-                  />
-                </button>
-                {open === "tools" && (
-                  <div className="absolute right-0 z-30 mt-0.5 w-60 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
-                    <Link
-                      href="/mang-di-nuoc-ngoai"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/mang-di-nuoc-ngoai"))}
-                    >
-                      Thuốc mang đi nước ngoài
-                    </Link>
-                    <Link
-                      href="/the-khan-cap"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/the-khan-cap"))}
-                    >
-                      Thẻ sức khỏe khẩn cấp
-                    </Link>
-                    <Link
-                      href="/theo-doi"
-                      onClick={() => setOpen(null)}
-                      className={dropdownItemCls(active("/theo-doi"))}
-                    >
-                      Người thân & bác sĩ
-                    </Link>
-                  </div>
-                )}
-              </div>
-
-              {/* Hỏi đáp AI (tương ứng AskEasy) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(null);
-                  requestOpenAssistant();
-                }}
-                className={navLinkCls(false)}
-              >
-                Hỏi đáp AI
-              </button>
             </>
           )}
         </nav>
@@ -718,25 +902,6 @@ export function SiteHeader() {
           aria-label="Menu trên điện thoại"
           className="absolute inset-x-0 top-full z-30 max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-pe-border bg-white p-4 shadow-elevated lg:hidden"
         >
-          {/* Bộ chọn chi nhánh trên mobile */}
-          <div className="mb-3 rounded-field border border-pe-border bg-pe-surface p-3 sm:hidden">
-            <label htmlFor="mobile-branch-select" className="block text-xs font-semibold text-pe-muted">
-              Chi nhánh nhận / giao
-            </label>
-            <select
-              id="mobile-branch-select"
-              value={branchId}
-              onChange={(e) => selectBranch(e.target.value)}
-              className="mt-1 w-full rounded-field border border-pe-border-strong bg-white px-2.5 py-2 text-sm font-medium text-pe-ink"
-            >
-              {PHARMACIES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.distanceKm.toLocaleString("vi-VN")} km)
-                </option>
-              ))}
-            </select>
-          </div>
-
           {!isStaff && (
             <button
               type="button"
@@ -750,33 +915,20 @@ export function SiteHeader() {
             </button>
           )}
 
-          {MAIN_NAV[account?.role ?? "nguoi-dung"].map(mobileRow)}
-          {!isStaff && mobileRow({ href: "/benh", label: "Tìm hiểu về bệnh", icon: FileText })}
+          {MAIN_NAV[account?.role ?? "customer"].map(mobileRow)}
+          {!isStaff && mobileRow({ href: "/diseases", label: "Tìm hiểu về bệnh", icon: FileText })}
           {!account && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(null);
-                  requestOpenAuth("login");
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-field px-3 text-left text-sm font-medium text-pe-ink hover:bg-pe-teal-soft"
-              >
-                <LogIn aria-hidden className="size-4.5 text-pe-teal" strokeWidth={1.75} />
-                Đăng nhập
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(null);
-                  requestOpenAuth("register");
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-field px-3 text-left text-sm font-medium text-pe-ink hover:bg-pe-teal-soft"
-              >
-                <UserPlus aria-hidden className="size-4.5 text-pe-teal" strokeWidth={1.75} />
-                Đăng ký tài khoản
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(null);
+                requestOpenAuth("login");
+              }}
+              className="flex min-h-11 w-full items-center gap-3 rounded-field px-3 text-left text-sm font-medium text-pe-ink hover:bg-pe-teal-soft"
+            >
+              <LogIn aria-hidden className="size-4.5 text-pe-teal" strokeWidth={1.75} />
+              Đăng nhập
+            </button>
           )}
           {!isStaff &&
             MORE_NAV.map((g) => (

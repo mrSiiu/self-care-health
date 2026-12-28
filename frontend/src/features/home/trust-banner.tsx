@@ -25,7 +25,7 @@ const PILLARS: Pillar[] = [
   {
     icon: MapPin,
     title: "Giữ tại nhà thuốc",
-    subtitle: "hoặc giao OTC đã duyệt",
+    subtitle: "hoặc giao tận nơi đã duyệt",
   },
 ];
 
