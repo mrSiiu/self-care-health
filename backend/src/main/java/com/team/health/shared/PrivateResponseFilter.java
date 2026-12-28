@@ -14,7 +14,8 @@ class PrivateResponseFilter extends OncePerRequestFilter {
   protected boolean shouldNotFilter(HttpServletRequest request) {
     String path = request.getServletPath();
     return !(path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/me/")
-        || path.startsWith("/api/v1/pharmacist/") || path.startsWith("/api/v1/chat/"));
+        || path.startsWith("/api/v1/pharmacist/") || path.startsWith("/api/v1/chat/")
+        || path.startsWith("/api/v1/doctor/") || path.startsWith("/api/v1/admin/"));
   }
 
   @Override
