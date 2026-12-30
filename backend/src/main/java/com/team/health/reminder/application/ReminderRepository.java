@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface ReminderRepository {
   Optional<Prescription> lockOwnedPrescription(UUID prescription, UUID owner);
-  boolean isConfirmedLine(UUID prescription, UUID line);
+  Optional<PrescriptionLine> findLine(UUID prescription, UUID line);
   Optional<SavedSchedule> findSchedule(UUID line);
   UUID addSchedule(Schedule input, String zone);
   void addDoses(UUID schedule, List<OffsetDateTime> doses);

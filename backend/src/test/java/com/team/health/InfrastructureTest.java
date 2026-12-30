@@ -21,12 +21,12 @@ class InfrastructureTest extends DatabaseIntegrationTest {
   @Autowired MeterRegistry meters;
 
   @Test
-  @DisplayName("Migrations V1 through V10 succeed on empty PostgreSQL 16 and create 42 tables")
+  @DisplayName("Migrations V1 through V11 succeed on empty PostgreSQL 16 and create 42 tables")
   void migrationsCreateExpectedTables() {
     assertThat(db.queryForObject("SHOW server_version", String.class)).startsWith("16");
     assertThat(db.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
     List<String> tables = db.queryForList(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'",
         String.class);

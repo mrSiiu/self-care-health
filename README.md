@@ -8,7 +8,7 @@ Xem [kiến trúc và lộ trình](docs/architecture.md), [thiết kế nghiệp
 
 ## Hiện có gì
 
-- Sáu dịch vụ chạy bằng Docker Compose, CSDL 42 bảng (migration V1–V10) với các luật chặn ở tầng dữ liệu.
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 42 bảng (migration V1–V11) với các luật chặn ở tầng dữ liệu.
 - Giao diện có chế độ **demo** và chế độ **API** cho danh mục, đơn thuốc, đặt thuốc và trợ lý.
 - Backend có API danh mục, tài khoản, đơn thuốc, đặt thuốc và hỏi đáp chuyển tiếp. Xem [tài liệu API](docs/backend-api.md).
 

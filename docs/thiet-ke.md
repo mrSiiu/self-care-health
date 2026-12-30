@@ -21,7 +21,7 @@ Bốn luật sau phải được kiểm tra ở **backend**, không chỉ ẩn n
 - **L1.** Không có đơn bác sĩ hoặc phiếu tư vấn đã duyệt thì không đặt được thuốc.
 - **L2.** Thuốc kê đơn cần đơn bác sĩ, chỉ được giữ và nhận tại nhà thuốc, không thanh toán online.
 - **L3.** AI không gợi ý thuốc, liều hay chẩn đoán.
-- **L4.** Kết quả AI chưa được người dùng xác nhận thì không tạo lịch uống và không gửi duyệt.
+- **L4.** Kết quả AI chưa được người dùng xác nhận thì không gửi duyệt. Chỉ tạo lịch uống khi đơn đã được dược sĩ duyệt, dòng thuốc đã xác nhận và số lượng duyệt lớn hơn 0.
 
 ## Phân tích web Long Châu
 
@@ -189,6 +189,14 @@ Backend vẫn kiểm tra trước để trả lỗi tiếng Việt dễ hiểu; 
 | Tạo đơn mới ở ngay trạng thái Đã duyệt | Bị chặn |
 | Dược sĩ thu hồi đơn duyệt nhầm, chuyển sang Từ chối hoặc Khuyên đi khám | Được phép, phải có lý do; không đặt mới được nữa |
 
+**V11 chỉ cho tạo lịch uống sau khi duyệt, không thêm bảng.** Tệp `V11__lich_uong_sau_duyet.sql` thay hàm kiểm tra lịch uống của V2 và thêm hai cột `ket_qua_ai`, `ai_doc_luc` vào `don_thuoc` để dành cho kết quả đọc đơn.
+
+| Thử làm | Kết quả |
+| --- | --- |
+| Tạo lịch uống khi đơn chờ xác nhận hoặc chờ duyệt | Bị chặn (L4) |
+| Tạo lịch uống cho dòng được duyệt số lượng 0 | Bị chặn (L4) |
+| Tạo lịch uống từ đơn đã bị thu hồi | Bị chặn (L4); các liều đã tạo không còn hiện và không đánh dấu được |
+
 ## AI1: Đọc đơn thuốc
 
 AI1 nhận ảnh đơn in và trả về bảng thuốc kèm độ tin cậy từng dòng. AI1 chỉ chép lại, không thêm thuốc không có trên ảnh.
@@ -265,7 +273,7 @@ Trình duyệt chỉ gọi backend; dịch vụ AI nằm trong mạng nội bộ
 | `POST /me/prescriptions/{id}/confirm` | Người dùng | Xác nhận, chuyển Chờ duyệt |
 | `POST /me/orders` | Người dùng | Đặt thuốc; vi phạm L1, L2 trả 409 |
 | `POST /me/orders/{id}/cancel` | Người dùng | Hủy |
-| `POST /me/prescriptions/{id}/schedule` | Người dùng | Tạo lịch uống |
+| `POST /me/prescriptions/{id}/schedule` | Người dùng | Tạo lịch uống từ dòng đã duyệt |
 | `GET /me/doses?from=&to=` | Người dùng | Liều theo khoảng ngày |
 | `POST /me/doses/{id}/taken` | Người dùng | Ghi đã uống |
 | `GET /me/cabinet` | Người dùng | Tủ thuốc và cảnh báo trùng |

@@ -179,14 +179,17 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     var patient = account();
     var stranger = account();
     var doctor = account();
+    var reviewer = account();
     db.update("UPDATE nguoi_dung SET vai_tro = 'BAC_SI', da_xac_minh = true WHERE id = ?", doctor.id());
+    db.update("UPDATE nguoi_dung SET vai_tro = 'DUOC_SI', da_xac_minh = true WHERE id = ?", reviewer.id());
 
     body(call(HttpMethod.PUT, "/me/profile", patient,
         Map.of("name", "Kiểm thử", "zone", "Asia/Ho_Chi_Minh"), null), HttpStatus.OK);
     UUID rx = insert("""
-        INSERT INTO don_thuoc(nguoi_dung_id, loai, trang_thai)
-        VALUES (?, 'DON_BAC_SI', 'CHO_XAC_NHAN') RETURNING id
+        INSERT INTO don_thuoc(nguoi_dung_id, loai, trang_thai, ngay_ke)
+        VALUES (?, 'DON_BAC_SI', 'CHO_XAC_NHAN', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) RETURNING id
         """, patient.id());
+    newPrescription(patient);
     UUID line = insert("""
         INSERT INTO dong_don_thuoc(don_thuoc_id, thu_tu, ten_ai_doc, so_luong_ke)
         VALUES (?, 1, 'Thuốc minh họa', 2) RETURNING id
@@ -198,6 +201,12 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     assertThat(call(HttpMethod.POST, schedule, stranger, input, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(call(HttpMethod.POST, "/me/prescriptions/" + rx + "/confirm", patient,
         Map.of("version", 0), null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(call(HttpMethod.POST, schedule, patient, input, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    body(call(HttpMethod.POST, "/pharmacist/prescriptions/" + rx + "/claim", reviewer, null, null), HttpStatus.OK);
+    assertThat(call(HttpMethod.POST, "/pharmacist/prescriptions/" + rx + "/decision", reviewer,
+        Map.of("version", 1, "status", "DA_DUYET",
+            "items", List.of(Map.of("lineId", line, "medicineId", newMedicine(), "quantity", 2))), null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
     var created = body(call(HttpMethod.POST, schedule, patient, input, null), HttpStatus.OK);
     assertThat(body(call(HttpMethod.POST, schedule, patient, input, null), HttpStatus.OK)).isEqualTo(created);
     String range = "/me/doses?from=" + today + "&to=" + today.plusDays(1);
@@ -247,6 +256,71 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     assertThat(call(HttpMethod.DELETE, "/me/shares/" + doctor.id(), patient, null, null).getStatusCode())
         .isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(call(HttpMethod.GET, report, doctor, null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void blocksScheduleWhilePrescriptionAwaitsReview() {
+    var patient = account();
+    var reviewer = pharmacist();
+    UUID rx = newPrescription(patient);
+    UUID line = review(reviewer, patient, rx, newMedicine(), 2, false);
+
+    var blocked = body(call(HttpMethod.POST, "/me/prescriptions/" + rx + "/schedule", patient,
+        scheduleInput(line), null), HttpStatus.CONFLICT);
+    assertThat(blocked.get("detail").asText()).contains("dược sĩ đã duyệt");
+    assertThat(scheduleCount(line)).isZero();
+  }
+
+  @Test
+  void blocksScheduleForLineApprovedWithZeroQuantity() {
+    var patient = account();
+    var reviewer = pharmacist();
+    UUID rx = newPrescription(patient);
+    String path = "/me/prescriptions/" + rx;
+    assertThat(call(HttpMethod.PUT, path + "/items", patient, Map.of("version", 0, "prescribedDate", today(),
+        "items", List.of(Map.of("name", "Mẫu A", "quantity", 2), Map.of("name", "Mẫu B", "quantity", 2))), null)
+        .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(call(HttpMethod.POST, path + "/confirm", patient, Map.of("version", 1), null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    String review = "/pharmacist/prescriptions/" + rx;
+    var claimed = body(call(HttpMethod.POST, review + "/claim", reviewer, null, null), HttpStatus.OK);
+    UUID approved = UUID.fromString(claimed.at("/items/0/id").asText());
+    UUID declined = UUID.fromString(claimed.at("/items/1/id").asText());
+    assertThat(call(HttpMethod.POST, review + "/decision", reviewer, Map.of("version", 2, "status", "DA_DUYET",
+        "items", List.of(Map.of("lineId", approved, "medicineId", newMedicine(), "quantity", 2),
+            Map.of("lineId", declined, "quantity", 0))), null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+    var blocked = body(call(HttpMethod.POST, path + "/schedule", patient, scheduleInput(declined), null),
+        HttpStatus.CONFLICT);
+    assertThat(blocked.get("detail").asText()).contains("không duyệt dòng thuốc này");
+    assertThat(scheduleCount(declined)).isZero();
+    body(call(HttpMethod.POST, path + "/schedule", patient, scheduleInput(approved), null), HttpStatus.OK);
+  }
+
+  @Test
+  void hidesDosesAfterApprovalIsRevoked() {
+    var patient = account();
+    var reviewer = pharmacist();
+    UUID rx = newPrescription(patient);
+    UUID line = review(reviewer, patient, rx, newMedicine(), 2, true);
+    String schedule = "/me/prescriptions/" + rx + "/schedule";
+    body(call(HttpMethod.POST, schedule, patient, scheduleInput(line), null), HttpStatus.OK);
+    String range = "/me/doses?from=" + today() + "&to=" + today().plusDays(2);
+    var doses = body(call(HttpMethod.GET, range, patient, null, null), HttpStatus.OK);
+    assertThat(doses.size()).isEqualTo(2);
+    assertThat(body(call(HttpMethod.GET, "/me/dashboard", patient, null, null), HttpStatus.OK)
+        .at("/nextDose/id").asText()).isEqualTo(doses.get(0).get("id").asText());
+
+    assertThat(call(HttpMethod.POST, "/pharmacist/prescriptions/" + rx + "/decision", reviewer,
+        Map.of("version", 3, "status", "TU_CHOI", "reason", "Thu hồi kiểm thử"), null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(body(call(HttpMethod.GET, range, patient, null, null), HttpStatus.OK).isEmpty()).isTrue();
+    assertThat(body(call(HttpMethod.GET, "/me/dashboard", patient, null, null), HttpStatus.OK)
+        .path("nextDose").isObject()).isFalse();
+    assertThat(call(HttpMethod.POST, "/me/doses/" + doses.get(0).get("id").asText() + "/taken", patient, null, null)
+        .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(call(HttpMethod.POST, schedule, patient, scheduleInput(line), null).getStatusCode())
+        .isEqualTo(HttpStatus.CONFLICT);
   }
 
   @Test
@@ -423,6 +497,30 @@ class BackendFlowTest extends DatabaseIntegrationTest {
       throw new IllegalStateException("Checkout start signal was not received");
     }
     return call(HttpMethod.POST, "/me/orders", account, checkout, UUID.randomUUID()).getStatusCode().value();
+  }
+
+  private Account pharmacist() {
+    var staff = account();
+    db.update("UPDATE nguoi_dung SET vai_tro = 'DUOC_SI', da_xac_minh = true WHERE id = ?", staff.id());
+    return staff;
+  }
+
+  private UUID newMedicine() {
+    return insert("INSERT INTO thuoc(ten, slug, ke_don) VALUES ('Mẫu', ?, false) RETURNING id",
+        UUID.randomUUID().toString());
+  }
+
+  private static java.time.LocalDate today() {
+    return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+  }
+
+  /** Starts tomorrow so every dose is still upcoming whatever time the test runs. */
+  private static Map<String, Object> scheduleInput(UUID line) {
+    return Map.of("lineId", line, "start", today().plusDays(1), "days", 1, "times", List.of("08:00", "18:00"));
+  }
+
+  private int scheduleCount(UUID line) {
+    return db.queryForObject("SELECT count(*) FROM lich_uong WHERE dong_don_id = ?", Integer.class, line);
   }
 
   private UUID newPrescription(Account patient) {
