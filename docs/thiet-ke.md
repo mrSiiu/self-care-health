@@ -210,7 +210,7 @@ AI1 nhận ảnh đơn in và trả về bảng thuốc kèm độ tin cậy t�
 | 5. Ghép dòng | Nối số lượng và cách dùng với tên thuốc gần nhất phía trên | Tọa độ khung chữ | Để trống ô đó |
 | 6. Tách cách dùng | Liều mỗi lần, số lần, thời điểm, số ngày | Biểu thức chính quy | Giữ nguyên văn cho người dùng điền |
 
-**Độ tin cậy của dòng** là giá trị nhỏ nhất trong ba điểm: đọc chữ, gán nhãn, khớp tên thuốc. Lấy nhỏ nhất vì chỉ một bước sai là cả dòng sai. Dòng dưới 0,85 mang nhãn “Cần kiểm tra”; đây là ngưỡng khởi đầu, chỉnh lại trên tập validation.
+**Độ tin cậy của dòng** là giá trị nhỏ nhất trong ba điểm: đọc chữ, gán nhãn, khớp tên thuốc. Lấy nhỏ nhất vì chỉ một bước sai là cả dòng sai. Dòng dưới 0,98 mang nhãn “Cần kiểm tra”; đây là ngưỡng khởi đầu, chỉnh lại trên tập validation.
 
 **Thứ tự làm:** bản 1 dùng OCR có sẵn và luật để web chạy được. Bản 2 train bộ gán nhãn trên dữ liệu VAIPE-P rồi so với bản 1.
 

@@ -68,6 +68,15 @@ export interface ApiPrescriptionLine {
   requestedQuantity: number | null;
   approvedQuantity: number;
   usage: string | null;
+  dosePerTime?: string | null;
+  timesPerDay?: number | null;
+  days?: number | null;
+  /** 0–1, null khi dòng nhập tay. */
+  confidence?: number | null;
+  /** Tọa độ khung chữ trên ảnh, định dạng do dịch vụ đọc đơn quy định. */
+  boundingBox?: unknown;
+  edited?: boolean;
+  needsReview?: boolean;
 }
 
 export interface ApiPrescriptionView {
@@ -99,7 +108,14 @@ export interface ApiPharmacistQueueEntry {
 export interface ApiPrescriptionDraft {
   version: number;
   prescribedDate: string | null;
-  items: { name: string; quantity: number; usage: string }[];
+  items: {
+    name: string;
+    quantity: number;
+    usage: string;
+    dosePerTime?: string | null;
+    timesPerDay?: number | null;
+    days?: number | null;
+  }[];
 }
 
 export type BackendDecisionStatus = "DA_DUYET" | "TU_CHOI" | "KHUYEN_DI_KHAM";
@@ -108,7 +124,28 @@ export interface ApiPrescriptionDecision {
   version: number;
   status: BackendDecisionStatus;
   reason?: string;
-  items?: { lineId: string; medicineId: string | null; quantity: number }[];
+  /** Bỏ trường hoặc gửi null thì giữ giá trị cũ. */
+  items?: {
+    lineId: string;
+    medicineId: string | null;
+    quantity: number;
+    dosePerTime?: string | null;
+    timesPerDay?: number | null;
+    days?: number | null;
+    usage?: string | null;
+  }[];
+}
+
+export interface ApiDose {
+  id: string;
+  scheduleId: string;
+  lineId: string;
+  medicine: string;
+  dueAt: string;
+  status: "CHO" | "DA_UONG" | "BO_LO";
+  takenAt: string | null;
+  dosePerTime: string | null;
+  usage: string | null;
 }
 
 export interface ApiConsultation {

@@ -82,5 +82,5 @@ public class ReminderService {
   public record PrescriptionLine(boolean confirmed, int approvedQuantity) {}
   public record SavedSchedule(UUID id, LocalDate start, int days, String zone, List<LocalTime> times) {}
   public record Dose(UUID id, UUID scheduleId, UUID lineId, String medicine, OffsetDateTime dueAt, String status,
-              OffsetDateTime takenAt) {}
+              OffsetDateTime takenAt, String dosePerTime, String usage) {}
 }

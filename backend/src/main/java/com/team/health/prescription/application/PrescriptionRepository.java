@@ -1,6 +1,7 @@
 package com.team.health.prescription.application;
 
 import com.team.health.prescription.application.PrescriptionService.*;
+import com.team.health.prescription.domain.DosageInstruction;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +34,10 @@ public interface PrescriptionRepository {
   Optional<Header> lockForRejection(UUID id, UUID pharmacist);
 
   int approveLine(UUID id, ReviewLine item);
+
+  void correctInstruction(UUID line, DosageInstruction instruction);
+
+  boolean isApprovedBy(UUID id, UUID pharmacist);
 
   Optional<Header> findOwned(UUID id, UUID owner, boolean lock);
 

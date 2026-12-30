@@ -324,6 +324,91 @@ class BackendFlowTest extends DatabaseIntegrationTest {
   }
 
   @Test
+  void storesDosageAndLetsReviewerCorrectItBeforeApproval() {
+    var patient = account();
+    var reviewer = pharmacist();
+    UUID rx = newPrescription(patient);
+    String path = "/me/prescriptions/" + rx;
+    var dosed = Map.of("name", "Mẫu A", "quantity", 6, "usage", "Sau ăn", "dosePerTime", "1 viên",
+        "timesPerDay", 2, "days", 3);
+    var legacy = Map.of("name", "Mẫu B", "quantity", 2, "usage", "Buổi tối");
+    var negative = new java.util.HashMap<String, Object>(dosed);
+    negative.put("timesPerDay", -1);
+    assertThat(call(HttpMethod.PUT, path + "/items", patient,
+        Map.of("version", 0, "prescribedDate", today(), "items", List.of(negative)), null).getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+    var draft = Map.of("version", 0, "prescribedDate", today(), "items", List.of(dosed, legacy));
+    assertThat(call(HttpMethod.PUT, path + "/items", patient, draft, null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    var saved = body(call(HttpMethod.GET, path, patient, null, null), HttpStatus.OK);
+    assertThat(saved.at("/items/0/dosePerTime").asText()).isEqualTo("1 viên");
+    assertThat(saved.at("/items/0/timesPerDay").asInt()).isEqualTo(2);
+    assertThat(saved.at("/items/0/days").asInt()).isEqualTo(3);
+    assertThat(saved.at("/items/0/needsReview").asBoolean(true)).isFalse();
+    assertThat(saved.at("/items/1/dosePerTime").isNull()).isTrue();
+    assertThat(saved.at("/items/1/usage").asText()).isEqualTo("Buổi tối");
+    UUID line = UUID.fromString(saved.at("/items/0/id").asText());
+    UUID untouched = UUID.fromString(saved.at("/items/1/id").asText());
+
+    // Values the prescription reader will store later. No API writes them yet.
+    db.update("""
+        UPDATE dong_don_thuoc SET da_sua = false, tin_cay = 0.979, khung_chu = '{"x": 1, "y": 2}'::jsonb WHERE id = ?
+        """, line);
+    db.update("UPDATE dong_don_thuoc SET da_sua = false, tin_cay = 0.98 WHERE id = ?", untouched);
+    assertThat(call(HttpMethod.POST, path + "/confirm", patient, Map.of("version", 1), null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    String review = "/pharmacist/prescriptions/" + rx;
+    var claimed = body(call(HttpMethod.POST, review + "/claim", reviewer, null, null), HttpStatus.OK);
+    assertThat(claimed.at("/items/0/needsReview").asBoolean()).isTrue();
+    assertThat(claimed.at("/items/0/boundingBox/x").asInt()).isEqualTo(1);
+    assertThat(claimed.at("/items/0/confidence").decimalValue()).isEqualByComparingTo("0.979");
+    assertThat(claimed.at("/items/1/needsReview").asBoolean(true)).isFalse();
+
+    UUID medicine = newMedicine();
+    var correction = Map.of("lineId", line, "medicineId", medicine, "quantity", 6, "dosePerTime", "2 viên",
+        "timesPerDay", 3, "days", 1, "usage", "Trước ăn");
+    var same = Map.of("lineId", untouched, "medicineId", medicine, "quantity", 2);
+    var tooMany = Map.of("lineId", untouched, "medicineId", medicine, "quantity", 3);
+    assertThat(call(HttpMethod.POST, review + "/decision", reviewer,
+        Map.of("version", 2, "status", "DA_DUYET", "items", List.of(correction, tooMany)), null).getStatusCode())
+        .isEqualTo(HttpStatus.CONFLICT);
+    assertThat(body(call(HttpMethod.GET, path, patient, null, null), HttpStatus.OK)
+        .at("/items/0/dosePerTime").asText()).isEqualTo("1 viên");
+    assertThat(correctionAudits(patient)).isZero();
+
+    var decision = Map.of("version", 2, "status", "DA_DUYET", "items", List.of(correction, same));
+    assertThat(call(HttpMethod.POST, review + "/decision", reviewer, decision, null).getStatusCode())
+        .isEqualTo(HttpStatus.NO_CONTENT);
+    var approved = body(call(HttpMethod.GET, path, patient, null, null), HttpStatus.OK);
+    assertThat(approved.at("/items/0/dosePerTime").asText()).isEqualTo("2 viên");
+    assertThat(approved.at("/items/0/timesPerDay").asInt()).isEqualTo(3);
+    assertThat(approved.at("/items/0/days").asInt()).isEqualTo(1);
+    assertThat(approved.at("/items/0/usage").asText()).isEqualTo("Trước ăn");
+    assertThat(approved.at("/items/0/edited").asBoolean()).isTrue();
+    assertThat(approved.at("/items/1/edited").asBoolean(true)).isFalse();
+    assertThat(approved.at("/items/1/usage").asText()).isEqualTo("Buổi tối");
+    assertThat(correctionAudits(patient)).isEqualTo(1);
+
+    body(call(HttpMethod.POST, path + "/schedule", patient, scheduleInput(line), null), HttpStatus.OK);
+    var doses = body(call(HttpMethod.GET, "/me/doses?from=" + today() + "&to=" + today().plusDays(2),
+        patient, null, null), HttpStatus.OK);
+    assertThat(doses.at("/0/dosePerTime").asText()).isEqualTo("2 viên");
+    assertThat(doses.at("/0/usage").asText()).isEqualTo("Trước ăn");
+    var taken = body(call(HttpMethod.POST, "/me/doses/" + doses.at("/0/id").asText() + "/taken",
+        patient, null, null), HttpStatus.OK);
+    assertThat(taken.get("dosePerTime").asText()).isEqualTo("2 viên");
+
+    var late = Map.of("version", 3, "status", "DA_DUYET", "items", List.of(correction));
+    assertThat(call(HttpMethod.POST, review + "/decision", reviewer, late, null).getStatusCode())
+        .isEqualTo(HttpStatus.CONFLICT);
+    assertThat(call(HttpMethod.POST, review + "/decision", pharmacist(), late, null).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(call(HttpMethod.PUT, path + "/items", patient,
+        Map.of("version", 3, "prescribedDate", today(), "items", List.of(dosed)), null).getStatusCode())
+        .isEqualTo(HttpStatus.CONFLICT);
+  }
+
+  @Test
   void requiresAdministrationForCatalogInventoryAndAccountLocking() {
     var admin = account();
     var customer = account();
@@ -517,6 +602,12 @@ class BackendFlowTest extends DatabaseIntegrationTest {
   /** Starts tomorrow so every dose is still upcoming whatever time the test runs. */
   private static Map<String, Object> scheduleInput(UUID line) {
     return Map.of("lineId", line, "start", today().plusDays(1), "days", 1, "times", List.of("08:00", "18:00"));
+  }
+
+  private int correctionAudits(Account patient) {
+    return db.queryForObject("""
+        SELECT count(*) FROM nhat_ky_truy_cap WHERE chu_ho_so_id = ? AND hanh_dong = 'SUA_CACH_DUNG_DON_THUOC'
+        """, Integer.class, patient.id());
   }
 
   private int scheduleCount(UUID line) {

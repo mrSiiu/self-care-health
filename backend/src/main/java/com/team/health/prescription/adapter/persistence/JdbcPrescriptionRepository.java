@@ -2,6 +2,8 @@ package com.team.health.prescription.adapter.persistence;
 
 import com.team.health.prescription.application.PrescriptionRepository;
 import com.team.health.prescription.application.PrescriptionService.*;
+import com.team.health.prescription.domain.DosageInstruction;
+import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,11 +48,15 @@ class JdbcPrescriptionRepository implements PrescriptionRepository {
 
   @Override
   public void insertDraftLine(UUID id, int index, DraftLine item) {
+    var instruction = new DosageInstruction(item.dosePerTime(), item.timesPerDay(), item.days(), item.usage());
     db.sql("""
-      INSERT INTO dong_don_thuoc(don_thuoc_id, thu_tu, ten_ai_doc, so_luong_ke, cach_dung_goc, da_sua)
-      VALUES (:id, :index, :name, :quantity, :usage, true)
+      INSERT INTO dong_don_thuoc(don_thuoc_id, thu_tu, ten_ai_doc, so_luong_ke, cach_dung_goc,
+                                 lieu_moi_lan, so_lan_ngay, so_ngay, da_sua)
+      VALUES (:id, :index, :name, :quantity, :usage, :dose, :times, :days, true)
       """).param("id", id).param("index", index).param("name", item.name().strip())
-      .param("quantity", item.quantity()).param("usage", item.usage()).update();
+      .param("quantity", item.quantity()).param("usage", item.usage())
+      .param("dose", instruction.dosePerTime()).param("times", instruction.timesPerDay(), Types.SMALLINT)
+      .param("days", instruction.days(), Types.SMALLINT).update();
   }
 
   @Override
@@ -124,6 +130,25 @@ class JdbcPrescriptionRepository implements PrescriptionRepository {
   }
 
   @Override
+  public void correctInstruction(UUID line, DosageInstruction instruction) {
+    db.sql("""
+      UPDATE dong_don_thuoc SET lieu_moi_lan = :dose, so_lan_ngay = :times, so_ngay = :days,
+          cach_dung_goc = :usage, da_sua = true
+      WHERE id = :line
+      """).param("dose", instruction.dosePerTime()).param("times", instruction.timesPerDay(), Types.SMALLINT)
+      .param("days", instruction.days(), Types.SMALLINT).param("usage", instruction.usage())
+      .param("line", line).update();
+  }
+
+  @Override
+  public boolean isApprovedBy(UUID id, UUID pharmacist) {
+    return db.sql("""
+      SELECT EXISTS (SELECT 1 FROM don_thuoc
+                     WHERE id = :id AND trang_thai = 'DA_DUYET' AND duoc_si_id = :staff)
+      """).param("id", id).param("staff", pharmacist).query(Boolean.class).single();
+  }
+
+  @Override
   public Optional<Header> findOwned(UUID id, UUID owner, boolean lock) {
     return db.sql(HEADER + " WHERE id = :id AND nguoi_dung_id = :owner" + (lock ? " FOR UPDATE" : ""))
       .param("id", id).param("owner", owner).query(Header.class).optional();
@@ -142,7 +167,9 @@ class JdbcPrescriptionRepository implements PrescriptionRepository {
   public List<Line> listLines(Header header) {
     return db.sql("""
       SELECT id, ten_ai_doc AS name, thuoc_id AS medicine_id, so_luong_ke AS requested_quantity,
-             so_luong_duyet AS approved_quantity, cach_dung_goc AS usage
+             so_luong_duyet AS approved_quantity, cach_dung_goc AS usage, lieu_moi_lan AS dose_per_time,
+             so_lan_ngay AS times_per_day, so_ngay AS days, tin_cay AS confidence,
+             khung_chu::text AS bounding_box, da_sua AS edited
       FROM dong_don_thuoc WHERE don_thuoc_id = :id ORDER BY thu_tu
       """).param("id", header.id()).query(Line.class).list();
   }
