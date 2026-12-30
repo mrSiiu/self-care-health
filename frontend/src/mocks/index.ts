@@ -1,5 +1,6 @@
 import type {
   Account,
+  AddressEntry,
   Appointment,
   CabinetItem,
   CartItem,
@@ -7,6 +8,7 @@ import type {
   Follower,
   Medicine,
   Order,
+  PersonalProfile,
   Pharmacy,
   Prescription,
   Reminder,
@@ -326,7 +328,7 @@ export const SAMPLE_OCR: (RxLine & {
 export const SEED_PRESCRIPTIONS: Prescription[] = [
   {
     id: "DT-1057",
-    kind: "don-bac-si",
+    kind: "doctor_prescription",
     patient: PROFILE.name,
     mine: true,
     allergies: PROFILE.allergies,
@@ -334,7 +336,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
     clinic: "Phòng khám Minh Họa Bạch Mai",
     date: "2026-12-26",
     sentAt: "26/12/2026, 20:14",
-    status: "cho-duyet",
+    status: "pending_review",
     lines: [
       {
         name: "Omeprazole",
@@ -348,7 +350,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
   },
   {
     id: "DT-1055",
-    kind: "don-bac-si",
+    kind: "doctor_prescription",
     patient: PROFILE.name,
     mine: true,
     allergies: PROFILE.allergies,
@@ -356,7 +358,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
     clinic: "Phòng khám Hô hấp Minh Họa",
     date: "2026-12-24",
     sentAt: "24/12/2026, 17:40",
-    status: "da-duyet",
+    status: "approved",
     note: "Đã đối chiếu với ảnh đơn gốc.",
     lines: [
       {
@@ -379,7 +381,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
   },
   {
     id: "PT-1050",
-    kind: "phieu-duoc-si",
+    kind: "pharmacist_note",
     patient: PROFILE.name,
     mine: true,
     allergies: PROFILE.allergies,
@@ -387,7 +389,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
     clinic: "Trạm Thuốc Xa Nhà",
     date: "2026-12-25",
     sentAt: "25/12/2026, 10:05",
-    status: "da-duyet",
+    status: "approved",
     lines: [
       {
         name: "Oresol",
@@ -401,7 +403,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
   },
   {
     id: "DT-1042",
-    kind: "don-bac-si",
+    kind: "doctor_prescription",
     patient: PROFILE.name,
     mine: true,
     allergies: PROFILE.allergies,
@@ -409,7 +411,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
     clinic: "Phòng khám Hô hấp Minh Họa",
     date: "2026-11-30",
     sentAt: "30/11/2026, 18:02",
-    status: "da-duyet",
+    status: "approved",
     note: "Đã đối chiếu với ảnh đơn gốc.",
     lines: [
       {
@@ -432,7 +434,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
   },
   {
     id: "DT-1058",
-    kind: "don-bac-si",
+    kind: "doctor_prescription",
     patient: "Trần Quốc Huy",
     mine: false,
     allergies: ["Amoxicillin"],
@@ -440,7 +442,7 @@ export const SEED_PRESCRIPTIONS: Prescription[] = [
     clinic: "Phòng khám Tai Mũi Họng Minh Họa",
     date: "2026-12-27",
     sentAt: "27/12/2026, 08:31",
-    status: "cho-duyet",
+    status: "pending_review",
     lines: [
       {
         name: "Amoxicillin",
@@ -467,19 +469,19 @@ export const SEED_ORDERS: Order[] = [
     id: "DH-2035",
     prescriptionId: "PT-1050",
     createdAt: "2026-12-26",
-    method: "giao",
+    method: "delivery",
     place: PROFILE.address,
     items: [{ slug: "oresol", qty: 1 }],
-    status: "dang-chuan-bi",
+    status: "preparing",
   },
   {
     id: "DH-2031",
     prescriptionId: "DT-1042",
     createdAt: "2026-12-01",
-    method: "giu",
+    method: "pickup",
     place: "Nhà thuốc Đèn Sáng",
     items: [{ slug: "montelukast-10", qty: 1 }],
-    status: "hoan-thanh",
+    status: "completed",
   },
 ];
 
@@ -489,11 +491,11 @@ export const SEED_CART: CartItem[] = [
 ];
 
 export const SEED_CABINET: CabinetItem[] = [
-  { id: "t1", slug: "montelukast-10", status: "dang-dung", left: 4, perDay: 1, expiry: "2028-03-31" },
-  { id: "t2", slug: "salbutamol-xit", status: "dang-dung", left: 140, perDay: 0, expiry: "2027-09-30" },
-  { id: "t3", slug: "cetirizine-10", status: "dang-dung", left: 9, perDay: 1, expiry: "2027-06-30" },
-  { id: "t4", slug: "paracetamol-500", status: "dang-dung", left: 12, perDay: 0, expiry: "2027-11-30" },
-  { id: "t5", slug: "thuoc-cam-phoi-hop", status: "du-tru", left: 16, perDay: 0, expiry: "2027-01-15" },
+  { id: "t1", slug: "montelukast-10", status: "in_use", left: 4, perDay: 1, expiry: "2028-03-31" },
+  { id: "t2", slug: "salbutamol-xit", status: "in_use", left: 140, perDay: 0, expiry: "2027-09-30" },
+  { id: "t3", slug: "cetirizine-10", status: "in_use", left: 9, perDay: 1, expiry: "2027-06-30" },
+  { id: "t4", slug: "paracetamol-500", status: "in_use", left: 12, perDay: 0, expiry: "2027-11-30" },
+  { id: "t5", slug: "thuoc-cam-phoi-hop", status: "reserve", left: 16, perDay: 0, expiry: "2027-01-15" },
 ];
 
 export const SEED_REMINDERS: Reminder[] = [
@@ -503,33 +505,33 @@ export const SEED_REMINDERS: Reminder[] = [
     time: "07:00",
     usage: "Rửa mũi buổi sáng",
     on: true,
-    today: "da-uong",
+    today: "taken",
   },
-  { id: "n2", slug: "cetirizine-10", time: "20:30", usage: "1 viên, theo đơn", on: true, today: "cho" },
+  { id: "n2", slug: "cetirizine-10", time: "20:30", usage: "1 viên, theo đơn", on: true, today: "pending" },
   {
     id: "n3",
     slug: "montelukast-10",
     time: "21:00",
     usage: "1 viên buổi tối, theo đơn DT-1055",
     on: true,
-    today: "cho",
+    today: "pending",
   },
 ];
 
 export const SEED_CHAT: ChatMessage[] = [
   {
     id: "c1",
-    from: "nguoi-dung",
+    from: "customer",
     text: "Em đang uống montelukast buổi tối. Tháng 3 em sang Tokyo thì có phải đổi giờ uống không ạ?",
     at: "26/12, 19:40",
   },
   {
     id: "c2",
-    from: "duoc-si",
+    from: "pharmacist",
     text: "Chào An, Tokyo sớm hơn Việt Nam 2 giờ. Bạn gửi giúp mình ngày bay và ảnh đơn đang dùng, mình trao đổi với bác sĩ kê đơn rồi trả lời cụ thể nhé.",
     at: "26/12, 19:52",
   },
-  { id: "c3", from: "nguoi-dung", text: "Dạ em bay ngày 28/3, đơn là DT-1042 ạ.", at: "26/12, 19:55" },
+  { id: "c3", from: "customer", text: "Dạ em bay ngày 28/3, đơn là DT-1042 ạ.", at: "26/12, 19:55" },
 ];
 
 export const SEED_REPORTS: SideEffectReport[] = [
@@ -538,18 +540,18 @@ export const SEED_REPORTS: SideEffectReport[] = [
     patient: PROFILE.name,
     slug: "montelukast-10",
     symptom: "Ba đêm gần đây ngủ hay mơ, dậy giữa đêm",
-    level: "vua",
+    level: "moderate",
     since: "2026-12-24",
-    status: "moi",
+    status: "new",
   },
   {
     id: "PA-309",
     patient: "Lý Khánh Linh",
     slug: "cetirizine-10",
     symptom: "Buồn ngủ vào buổi sáng hôm sau",
-    level: "nhe",
+    level: "mild",
     since: "2026-12-20",
-    status: "da-tra-loi",
+    status: "replied",
     reply: "Bạn đến khám lại ngày 29/12 để mình xem lại đơn. Trong lúc chờ, không lái xe khi còn buồn ngủ.",
   },
 ];
@@ -559,15 +561,15 @@ export const SEED_FOLLOWERS: Follower[] = [
     id: "f1",
     name: "Trần Thị Hoa",
     relation: "Mẹ, ở Nghệ An",
-    kind: "nguoi-than",
-    shares: { lichUong: true, donThuoc: false, phanAnh: false },
+    kind: "family",
+    shares: { schedule: true, prescriptions: false, sideEffects: false },
   },
   {
     id: "f2",
     name: "BS. Lê Thu Hà",
     relation: "Bác sĩ hô hấp",
-    kind: "bac-si",
-    shares: { lichUong: true, donThuoc: true, phanAnh: true },
+    kind: "doctor",
+    shares: { schedule: true, prescriptions: true, sideEffects: true },
   },
 ];
 
@@ -586,40 +588,40 @@ export const SEED_ACCOUNTS: Account[] = [
     id: "a1",
     name: "DS. Hoàng Mai Chi",
     email: "maichi@example.com",
-    role: "duoc-si",
+    role: "pharmacist",
     license: "CCHN minh họa 001",
-    state: "hoat-dong",
+    state: "active",
   },
   {
     id: "a2",
     name: "BS. Lê Thu Hà",
     email: "thuha@example.com",
-    role: "bac-si",
+    role: "doctor",
     license: "CCHN minh họa 002",
-    state: "hoat-dong",
+    state: "active",
   },
   {
     id: "a3",
     name: "DS. Ngô Đức Long",
     email: "duclong@example.com",
-    role: "duoc-si",
+    role: "pharmacist",
     license: "CCHN minh họa 003",
-    state: "cho-xac-minh",
+    state: "pending_verification",
   },
   {
     id: "a4",
     name: "BS. Đỗ Quang Vinh",
     email: "quangvinh@example.com",
-    role: "bac-si",
+    role: "doctor",
     license: "CCHN minh họa 004",
-    state: "cho-xac-minh",
+    state: "pending_verification",
   },
-  { id: "a5", name: PROFILE.name, email: "minhan@example.com", role: "nguoi-dung", state: "hoat-dong" },
-  { id: "a6", name: "Trần Quốc Huy", email: "quochuy@example.com", role: "nguoi-dung", state: "hoat-dong" },
-  { id: "a7", name: "Vũ Thanh Tùng", email: "quantri@example.com", role: "quan-tri", state: "hoat-dong" },
+  { id: "a5", name: PROFILE.name, email: "minhan@example.com", role: "customer", state: "active" },
+  { id: "a6", name: "Trần Quốc Huy", email: "quochuy@example.com", role: "customer", state: "active" },
+  { id: "a7", name: "Vũ Thanh Tùng", email: "quantri@example.com", role: "admin", state: "active" },
 ];
 
-/** Mật khẩu chung của mọi tài khoản demo. Bỏ đi khi có máy chủ đăng nhập thật. */
+/** Shared password for all demo accounts. Remove when real auth backend is enforced. */
 export const DEMO_PASSWORD = "demo1234";
 
 /** Tài khoản hiện sẵn ở trang đăng nhập */
@@ -642,4 +644,39 @@ export const CITIES = [
   { tz: "Europe/London", label: "London, Anh" },
   { tz: "America/New_York", label: "New York, Mỹ" },
   { tz: "America/Los_Angeles", label: "Los Angeles, Mỹ" },
+];
+
+export const SEED_PERSONAL_PROFILE: PersonalProfile = {
+  phone: "0900 000 000",
+  gender: "male",
+  birth: PROFILE.birth,
+  blood: PROFILE.blood,
+  allergies: [...PROFILE.allergies],
+  conditions: [...PROFILE.conditions],
+  note: PROFILE.school,
+};
+
+export const SEED_ADDRESSES: AddressEntry[] = [
+  {
+    id: "dc-1",
+    recipient: PROFILE.name,
+    phone: "0900 000 000",
+    city: "Hà Nội",
+    district: "Quận Hai Bà Trưng",
+    ward: "Phường Bách Khoa",
+    street: "Phòng 302, nhà trọ minh họa",
+    label: "home",
+    isDefault: true,
+  },
+  {
+    id: "dc-2",
+    recipient: PROFILE.name,
+    phone: "0900 000 003",
+    city: "Hà Nội",
+    district: "Quận Cầu Giấy",
+    ward: "Phường Dịch Vọng Hậu",
+    street: "Tầng 3, tòa nhà thực tập minh họa, phố Duy Tân",
+    label: "office",
+    isDefault: false,
+  },
 ];

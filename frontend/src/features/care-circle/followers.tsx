@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { UserPlus, X } from "lucide-react";
+import { UserPlus, X } from "@/components/ui/icons";
 import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { UserAvatar } from "@/features/profile/user-avatar";
@@ -13,23 +13,23 @@ import type { Follower, SideEffectReport } from "@/types";
 import { dmy } from "@/lib/utils";
 
 const SHARES: [keyof Follower["shares"], string][] = [
-  ["lichUong", "Lịch uống thuốc mỗi ngày"],
-  ["donThuoc", "Đơn thuốc"],
-  ["phanAnh", "Phản ánh khi dùng thuốc"],
+  ["schedule", "Lịch uống thuốc mỗi ngày"],
+  ["prescriptions", "Đơn thuốc"],
+  ["sideEffects", "Phản ánh khi dùng thuốc"],
 ];
 const MAX = 3;
 
 export function Followers() {
   const { followers, cabinet, reports, patch, notify } = useStore();
-  const using = [...new Set(cabinet.filter((c) => c.status === "dang-dung").map((c) => c.slug))];
+  const using = [...new Set(cabinet.filter((c) => c.status === "in_use").map((c) => c.slug))];
   const [invite, setInvite] = useState({ name: "", relation: "" });
   const [form, setForm] = useState({
     slug: "",
     symptom: "",
-    level: "nhe" as SideEffectReport["level"],
+    level: "mild" as SideEffectReport["level"],
     since: DEMO_TODAY,
   });
-  const family = followers.filter((f) => f.kind === "nguoi-than").length;
+  const family = followers.filter((f) => f.kind === "family").length;
   const mine = reports.filter((r) => r.patient === PROFILE.name);
 
   return (
@@ -43,7 +43,7 @@ export function Followers() {
           {followers.map((f) => (
             <Card key={f.id}>
               <div className="flex flex-wrap items-center gap-4">
-                {f.kind === "bac-si" ? (
+                {f.kind === "doctor" ? (
                   <SafeImage
                     src={images.doctor_avatar}
                     alt={`Chân dung ${f.name}`}
@@ -54,14 +54,14 @@ export function Followers() {
                 ) : (
                   <span
                     aria-hidden
-                    className="grid size-16 shrink-0 place-items-center rounded-full bg-brand-peach text-xl font-bold text-[#7a2d1c]"
+                    className="grid size-16 shrink-0 place-items-center rounded-full bg-pe-amber-soft text-xl font-bold text-pe-amber"
                   >
                     {f.name.trim().split(/\s+/).pop()![0].toUpperCase()}
                   </span>
                 )}
                 <div className="min-w-0 flex-1 basis-40">
                   <h2 className="text-lg font-semibold">{f.name}</h2>
-                  <p className="text-brand-muted">{f.relation}</p>
+                  <p className="text-pe-muted">{f.relation}</p>
                 </div>
                 <button
                   className="btn btn-quiet"
@@ -73,7 +73,7 @@ export function Followers() {
                   <X aria-hidden className="size-5" /> Ngừng chia sẻ
                 </button>
               </div>
-              <ul className="mt-4 divide-y divide-brand-line border-t border-brand-line">
+              <ul className="mt-4 divide-y divide-pe-border border-t border-pe-border">
                 {SHARES.map(([k, label]) => (
                   <li key={k} className="flex items-center justify-between gap-4 py-3">
                     {label}
@@ -96,7 +96,7 @@ export function Followers() {
           <Card>
             <h2 className="text-xl font-semibold">Thêm người thân</h2>
             {family >= MAX ? (
-              <p className="mt-2 text-brand-muted">
+              <p className="mt-2 text-pe-muted">
                 Bạn đã có đủ {MAX} người thân. Ngừng chia sẻ với một người để thêm người khác.
               </p>
             ) : (
@@ -111,8 +111,8 @@ export function Followers() {
                         id: newId("f"),
                         name: invite.name.trim(),
                         relation: invite.relation.trim(),
-                        kind: "nguoi-than",
-                        shares: { lichUong: false, donThuoc: false, phanAnh: false },
+                        kind: "family",
+                        shares: { schedule: false, prescriptions: false, sideEffects: false },
                       },
                     ],
                   }));
@@ -152,7 +152,7 @@ export function Followers() {
               <UserAvatar alt="Ảnh đại diện của bạn" className="size-14" />
               <div>
                 <p className="font-semibold">{PROFILE.name}</p>
-                <p className="text-brand-muted">Đang chia sẻ với {followers.length} người</p>
+                <p className="text-pe-muted">Đang chia sẻ với {followers.length} người</p>
               </div>
             </div>
           </Card>
@@ -170,13 +170,13 @@ export function Followers() {
                       patient: PROFILE.name,
                       ...form,
                       symptom,
-                      status: "moi",
+                      status: "new",
                     },
                     ...s.reports,
                   ],
                 }));
                 notify("Đã gửi phản ánh cho bác sĩ");
-                setForm({ slug: "", symptom: "", level: "nhe", since: DEMO_TODAY });
+                setForm({ slug: "", symptom: "", level: "mild", since: DEMO_TODAY });
               }}
             >
               <h2 className="text-xl font-semibold">Thấy lạ sau khi uống thuốc?</h2>
@@ -211,9 +211,9 @@ export function Followers() {
                     value={form.level}
                     onChange={(e) => setForm({ ...form, level: e.target.value as SideEffectReport["level"] })}
                   >
-                    <option value="nhe">Nhẹ</option>
-                    <option value="vua">Vừa</option>
-                    <option value="nang">Nặng</option>
+                    <option value="mild">Nhẹ</option>
+                    <option value="moderate">Vừa</option>
+                    <option value="severe">Nặng</option>
                   </select>
                 </Field>
                 <Field label="Từ ngày">
@@ -227,8 +227,8 @@ export function Followers() {
                   />
                 </Field>
               </div>
-              {form.level === "nang" && (
-                <Notice tone="coral" title="Gọi 115 hoặc đến cơ sở y tế gần nhất">
+              {form.level === "severe" && (
+                <Notice tone="danger" title="Gọi 115 hoặc đến cơ sở y tế gần nhất">
                   Khó thở, sưng mặt, phát ban toàn thân hoặc ngất cần xử lý ngay, không chờ bác sĩ trả lời ở
                   đây.
                 </Notice>
@@ -240,14 +240,14 @@ export function Followers() {
             <Card key={r.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{getMedicine(r.slug)?.name}</p>
-                {r.status === "moi" ? (
-                  <Badge tone="peach">Chờ bác sĩ</Badge>
+                {r.status === "new" ? (
+                  <Badge tone="amber">Chờ bác sĩ</Badge>
                 ) : (
                   <Badge tone="teal">Đã trả lời</Badge>
                 )}
               </div>
               <p className="mt-1">{r.symptom}</p>
-              <p className="text-brand-muted">Từ {dmy(r.since)}</p>
+              <p className="text-pe-muted">Từ {dmy(r.since)}</p>
               {r.reply && (
                 <div className="mt-3">
                   <Notice title="Bác sĩ trả lời">{r.reply}</Notice>

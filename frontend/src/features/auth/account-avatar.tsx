@@ -3,10 +3,10 @@ import { SafeImage } from "@/components/media/safe-image";
 import type { Account } from "@/types";
 
 export function AccountAvatar({ a }: { a: Account }) {
-  if (a.role === "duoc-si" || a.role === "bac-si")
+  if (a.role === "pharmacist" || a.role === "doctor")
     return (
       <SafeImage
-        src={a.role === "duoc-si" ? images.pharmacist_avatar : images.doctor_avatar}
+        src={a.role === "pharmacist" ? images.pharmacist_avatar : images.doctor_avatar}
         alt=""
         round
         className="size-12"
@@ -16,7 +16,7 @@ export function AccountAvatar({ a }: { a: Account }) {
   return (
     <span
       aria-hidden
-      className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-peach font-bold text-[#7a2d1c]"
+      className="grid size-12 shrink-0 place-items-center rounded-full bg-pe-amber-soft font-bold text-pe-amber"
     >
       {a.name.split(" ").pop()![0]}
     </span>

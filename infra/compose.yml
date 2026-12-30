@@ -1,0 +1,122 @@
+# Trạm Thuốc Xa Nhà. Chạy: docker compose --env-file .env -f infra/compose.yml up -d --build --wait
+# Chỉ frontend mở cổng ra ngoài. Cần mở thêm cổng khi phát triển thì dùng kèm infra/compose.dev.yml.
+name: tram-thuoc-xa-nha
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tram_thuoc}
+      POSTGRES_USER: ${POSTGRES_USER:-tram_thuoc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Hãy tạo tệp .env theo .env.example}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [du-lieu]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  # Kho ảnh đơn thuốc. Bucket được tạo khi khởi động và luôn ở chế độ riêng tư.
+  minio:
+    # MinIO không còn cho tải image chính thức. Bản này do Chainguard dựng từ mã nguồn MinIO, ghim theo digest.
+    image: cgr.dev/chainguard/minio:latest-dev@sha256:4e49be9c7838e2358489dcc3257af4e31470e91cf96d95b0419e0dc602849b00
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-tram_thuoc}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Hãy tạo tệp .env theo .env.example}
+      MINIO_BUCKET: ${MINIO_BUCKET:-don-thuoc}
+      MC_CONFIG_DIR: /tmp/.mc
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        (
+          until mc alias set kho http://127.0.0.1:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do sleep 1; done
+          mc mb --ignore-existing "kho/$$MINIO_BUCKET" && mc anonymous set none "kho/$$MINIO_BUCKET"
+        ) &
+        exec minio server /data --console-address :9001
+    volumes:
+      - miniodata:/data
+    networks: [du-lieu]
+    healthcheck:
+      test: ["CMD-SHELL", "mc stat kho/$$MINIO_BUCKET >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Hứng mọi email thử, không gửi ra ngoài
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    networks: [du-lieu]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build: ../backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tram_thuoc}
+      DB_USER: ${POSTGRES_USER:-tram_thuoc}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PRESCRIPTION_STORAGE_URL: http://minio:9000
+      PRESCRIPTION_STORAGE_USER: ${MINIO_ROOT_USER:-tram_thuoc}
+      PRESCRIPTION_STORAGE_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      PRESCRIPTION_STORAGE_BUCKET: ${MINIO_BUCKET:-don-thuoc}
+      INTAKE_URL: http://ai:8000
+    # Không chờ ai: AI tắt thì web vẫn phải chạy
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [du-lieu, ai, web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  # Nằm ở mạng riêng với backend, không thấy được CSDL
+  ai:
+    build:
+      context: ../ai
+      dockerfile: Dockerfile
+    networks: [ai]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BACKEND_URL: http://backend:8080
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+
+networks:
+  du-lieu:
+  ai:
+  web:
+
+volumes:
+  pgdata:
+  miniodata:

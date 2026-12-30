@@ -45,7 +45,7 @@ export function RegCheck() {
             <button className="btn btn-primary">Kiểm tra</button>
           </div>
         </form>
-        <p className="mt-3 text-brand-muted">
+        <p className="mt-3 text-pe-muted">
           Thử với{" "}
           <button className="link" onClick={() => run("MH-1001-26")}>
             MH-1001-26
@@ -69,7 +69,7 @@ export function RegCheck() {
                   {found.form}, {found.pack.toLowerCase()}
                 </p>
                 <p>Nhà sản xuất: {found.maker}</p>
-                <Link href={`/tra-cuu/${found.slug}`} className="link mt-2 inline-block">
+                <Link href={`/medicines/${found.slug}`} className="link mt-2 inline-block">
                   Xem chi tiết thuốc
                 </Link>
               </div>
@@ -82,13 +82,13 @@ export function RegCheck() {
           </Card>
         )}
         {asked && !found && (
-          <Notice tone="coral" title={`Không thấy số ${asked}`}>
+          <Notice tone="danger" title={`Không thấy số ${asked}`}>
             Kiểm tra lại từng ký tự trên vỏ hộp. Nếu vẫn không thấy, đừng dùng thuốc và mang hộp đến hỏi dược
             sĩ.
           </Notice>
         )}
       </div>
-      <p className="mt-6 text-brand-muted">
+      <p className="mt-6 text-pe-muted">
         Dữ liệu ở đây là minh họa. Với thuốc thật, hãy tra trên cổng của Cục Quản lý Dược, Bộ Y tế.
       </p>
     </div>

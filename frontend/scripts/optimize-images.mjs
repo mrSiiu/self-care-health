@@ -13,7 +13,16 @@ const SOURCE = process.argv[2];
 const OUTPUT = path.resolve(import.meta.dirname, "../src/assets/images");
 const QUALITY = 82;
 /** Cạnh dài tối đa. Ảnh nền tràn màn hình cần lớn hơn ảnh trong thẻ. */
-const MAX_WIDTH = { hero_room: 2000, bg_night_city: 2000, pharmacist_avatar: 640, doctor_avatar: 640 };
+const MAX_WIDTH = {
+  hero_room: 2000,
+  bg_night_city: 2000,
+  landing_mega_festival: 2400,
+  landing_mega_delivery: 2400,
+  landing_mega_rx: 2400,
+  landing_flashsale_header: 2000,
+  pharmacist_avatar: 640,
+  doctor_avatar: 640,
+};
 const DEFAULT_WIDTH = 1400;
 
 if (!SOURCE) {

@@ -4,39 +4,44 @@ import type { CartItem, Order, Prescription } from "@/types";
 import type { AppState } from "./state";
 
 /**
- * Quy tắc mua thuốc (L1, L2). Nút mua, giỏ hàng và bước đặt hàng đều đi qua tệp này.
- * Khi nối API, thay `purchaseAction` bằng trường `purchaseAction` do backend trả về.
+ * Purchase eligibility rules (L1, L2). Buy buttons, cart, and checkout all go through this module.
+ * When connected to the backend API, replace `purchaseAction` with the server-returned action.
  */
 type Source = Pick<AppState, "prescriptions" | "orders">;
 
 export type PurchaseAction =
-  "DANG_NHAP" | "GUI_DON" | "GIU_TAI_NHA_THUOC" | "GAP_DUOC_SI" | "THEM_VAO_GIO" | "DON_HET_HAN";
+  | "SIGN_IN"
+  | "SUBMIT_PRESCRIPTION"
+  | "PICKUP_AT_PHARMACY"
+  | "CONSULT_PHARMACIST"
+  | "ADD_TO_CART"
+  | "PRESCRIPTION_EXPIRED";
 
-/** Nhãn đúng theo bảng "Nút mua" trong docs/thiet-ke.md */
+/** User-facing labels matching the "Buy button" matrix in docs/thiet-ke.md */
 export const PURCHASE_LABEL: Record<PurchaseAction, string> = {
-  DANG_NHAP: "Đăng nhập để gửi đơn",
-  GUI_DON: "Gửi đơn thuốc",
-  GIU_TAI_NHA_THUOC: "Giữ tại nhà thuốc",
-  GAP_DUOC_SI: "Gặp dược sĩ",
-  THEM_VAO_GIO: "Thêm vào giỏ",
-  DON_HET_HAN: "Đơn hết hạn, cần đi khám lại",
+  SIGN_IN: "Đăng nhập để gửi đơn",
+  SUBMIT_PRESCRIPTION: "Gửi đơn thuốc",
+  PICKUP_AT_PHARMACY: "Giữ tại nhà thuốc",
+  CONSULT_PHARMACIST: "Gặp dược sĩ",
+  ADD_TO_CART: "Thêm vào giỏ",
+  PRESCRIPTION_EXPIRED: "Đơn hết hạn, cần đi khám lại",
 };
 
-/** Đơn bác sĩ dùng mua thuốc kê đơn được đến hết ngày thứ 5 sau ngày kê */
+/** Doctor prescriptions remain valid for Rx purchases until the end of day 5 after issue */
 export const RX_VALID_DAYS = 5;
 export const isExpired = (p: Prescription) => daysBetween(p.date, DEMO_TODAY) > RX_VALID_DAYS;
 
-/** Đơn đã duyệt có thuốc này. Phiếu dược sĩ không bao giờ mở được thuốc kê đơn (L2). */
+/** Approved prescriptions containing this medicine. Pharmacist notes never unlock Rx items (L2). */
 const approvedFor = (s: Source, slug: string) =>
   s.prescriptions.filter(
     (p) =>
       p.mine &&
-      p.status === "da-duyet" &&
-      (p.kind === "don-bac-si" || !getMedicine(slug)?.rx) &&
+      p.status === "approved" &&
+      (p.kind === "doctor_prescription" || !getMedicine(slug)?.rx) &&
       p.lines.some((l) => l.slug === slug),
   );
 
-/** Số hộp còn mua được, tính riêng từng đơn: phần đã duyệt trừ phần đã đặt */
+/** Remaining purchasable packs per prescription: approved units minus already-ordered packs */
 export function packsByPrescription(s: Source, slug: string) {
   const med = getMedicine(slug);
   if (!med) return [];
@@ -45,7 +50,7 @@ export function packsByPrescription(s: Source, slug: string) {
     .map((p) => {
       const units = p.lines.filter((l) => l.slug === slug).reduce((n, l) => n + l.qty, 0);
       const ordered = s.orders
-        .filter((o) => o.prescriptionId === p.id && o.status !== "da-huy")
+        .filter((o) => o.prescriptionId === p.id && o.status !== "cancelled")
         .flatMap((o) => o.items)
         .filter((i) => i.slug === slug)
         .reduce((n, i) => n + i.qty, 0);
@@ -57,19 +62,22 @@ export function packsByPrescription(s: Source, slug: string) {
 export const maxQty = (s: Source, slug: string) =>
   packsByPrescription(s, slug).reduce((n, x) => n + x.left, 0);
 
-/** Nơi duy nhất quyết định người dùng được làm gì với một thuốc */
+/** Single source of truth deciding what purchase action is allowed for a medicine */
 export function purchaseAction(s: Source, slug: string, loggedIn: boolean): PurchaseAction {
-  if (!loggedIn) return "DANG_NHAP";
-  const canBuy = maxQty(s, slug) > 0;
-  if (!getMedicine(slug)?.rx) return canBuy ? "THEM_VAO_GIO" : "GAP_DUOC_SI";
-  if (canBuy) return "GIU_TAI_NHA_THUOC";
+  if (!loggedIn) return "SIGN_IN";
+  const canBuyNow = maxQty(s, slug) > 0;
+  if (!getMedicine(slug)?.rx) return canBuyNow ? "ADD_TO_CART" : "CONSULT_PHARMACIST";
+  if (canBuyNow) return "PICKUP_AT_PHARMACY";
   const approved = approvedFor(s, slug);
-  return approved.length > 0 && approved.every(isExpired) ? "DON_HET_HAN" : "GUI_DON";
+  return approved.length > 0 && approved.every(isExpired)
+    ? "PRESCRIPTION_EXPIRED"
+    : "SUBMIT_PRESCRIPTION";
 }
 
-export const canBuy = (action: PurchaseAction) => action === "THEM_VAO_GIO" || action === "GIU_TAI_NHA_THUOC";
+export const canBuy = (action: PurchaseAction) =>
+  action === "ADD_TO_CART" || action === "PICKUP_AT_PHARMACY";
 
-/** Giỏ sau khi thêm một hộp. Không được phép mua thì giỏ giữ nguyên. */
+/** Cart state after adding one pack. Leaves cart unchanged if purchase is not permitted. */
 export function addItem(s: Source & Pick<AppState, "cart">, slug: string): CartItem[] {
   if (!canBuy(purchaseAction(s, slug, true))) return s.cart;
   const cur = s.cart.find((i) => i.slug === slug)?.qty ?? 0;
@@ -77,15 +85,15 @@ export function addItem(s: Source & Pick<AppState, "cart">, slug: string): CartI
   return cur ? s.cart.map((i) => (i.slug === slug ? { ...i, qty } : i)) : [...s.cart, { slug, qty }];
 }
 
-/** Lý do món trong giỏ không đặt được, hoặc null nếu hợp lệ. Giỏ có thể cũ hơn đơn thuốc nên phải xét lại. */
+/** Reason a cart line cannot be ordered, or null when valid. Re-checked against current prescriptions. */
 export function cartProblem(s: Source, item: CartItem): string | null {
   if (!Number.isInteger(item.qty) || item.qty < 1) return "Số lượng không hợp lệ.";
   switch (purchaseAction(s, item.slug, true)) {
-    case "GAP_DUOC_SI":
+    case "CONSULT_PHARMACIST":
       return "Thuốc này chưa được dược sĩ duyệt.";
-    case "GUI_DON":
+    case "SUBMIT_PRESCRIPTION":
       return "Chưa có đơn bác sĩ đã duyệt, hoặc đơn đã mua đủ số lượng.";
-    case "DON_HET_HAN":
+    case "PRESCRIPTION_EXPIRED":
       return `Đơn đã quá ${RX_VALID_DAYS} ngày kể từ ngày kê. Bạn cần đi khám lại.`;
   }
   const max = maxQty(s, item.slug);
@@ -93,8 +101,8 @@ export function cartProblem(s: Source, item: CartItem): string | null {
 }
 
 /**
- * Tạo đơn đặt từ giỏ, bỏ qua món không hợp lệ. Mỗi đơn đặt trỏ về đúng một đơn thuốc, như CSDL.
- * Thuốc kê đơn chỉ đi với "giu" (nhận và trả tiền tại quầy), không bao giờ với "giao".
+ * Builds orders from the cart, skipping invalid items. Each order links to one prescription.
+ * Prescription-only items are only allowed with "pickup" (collect and pay at the pharmacy).
  */
 export function buildOrders(
   s: Source & Pick<AppState, "cart">,
@@ -102,7 +110,7 @@ export function buildOrders(
   place: string,
 ): { orders: Order[]; cart: CartItem[] } {
   const items = s.cart.filter(
-    (i) => getMedicine(i.slug)?.rx === (method === "giu") && cartProblem(s, i) === null,
+    (i) => getMedicine(i.slug)?.rx === (method === "pickup") && cartProblem(s, i) === null,
   );
   const groups = new Map<string, CartItem[]>();
   for (const { slug, qty } of items) {
@@ -122,7 +130,7 @@ export function buildOrders(
     method,
     place,
     items: list,
-    status: "dang-chuan-bi",
+    status: "preparing",
   }));
   return { orders, cart: s.cart.filter((i) => !items.includes(i)) };
 }

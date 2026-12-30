@@ -1,6 +1,6 @@
 "use client";
 
-import { Phone, Printer } from "lucide-react";
+import { Phone, Printer } from "@/components/ui/icons";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { Notice, PageHeader } from "@/components/ui";
 import { PROFILE, getMedicine } from "@/mocks";
@@ -11,7 +11,7 @@ export function EmergencyCard() {
   const { cabinet } = useStore();
   // Cùng một thuốc có thể nằm ở nhiều hộp trong tủ
   const using = [
-    ...new Set(cabinet.filter((c) => c.status === "dang-dung").map((c) => getMedicine(c.slug)!.name)),
+    ...new Set(cabinet.filter((c) => c.status === "in_use").map((c) => getMedicine(c.slug)!.name)),
   ];
   return (
     <div className="mx-auto max-w-4xl">
@@ -25,8 +25,8 @@ export function EmergencyCard() {
           </button>
         </PageHeader>
       </div>
-      <article className="overflow-hidden rounded-card border-2 border-brand-teal bg-white shadow-soft">
-        <div className="flex flex-wrap items-center gap-5 bg-brand-teal p-6 text-white print:text-black">
+      <article className="overflow-hidden rounded-card border-2 border-pe-teal bg-white shadow-card">
+        <div className="flex flex-wrap items-center gap-5 bg-pe-teal p-6 text-white print:text-black">
           <UserAvatar alt="Ảnh đại diện" className="size-24 border-4 border-white" />
           <div className="min-w-0 flex-1 basis-60">
             <h2 className="text-2xl font-bold">{PROFILE.name}</h2>
@@ -39,9 +39,9 @@ export function EmergencyCard() {
             <p className="text-5xl leading-none font-bold">{PROFILE.blood}</p>
           </div>
         </div>
-        <div className="border-b-2 border-brand-coral bg-[#fde4df] px-6 py-5">
+        <div className="border-b-2 border-pe-coral bg-pe-danger-soft px-6 py-5">
           <h3 className="font-semibold">Dị ứng thuốc</h3>
-          <p className="text-3xl leading-tight font-bold text-[#a12d1a]">{PROFILE.allergies.join(", ")}</p>
+          <p className="text-3xl leading-tight font-bold text-pe-danger">{PROFILE.allergies.join(", ")}</p>
         </div>
         <div className="grid gap-8 p-6 md:grid-cols-2">
           <div className="space-y-5">
@@ -69,7 +69,7 @@ export function EmergencyCard() {
                 <li key={c.phone}>
                   <a
                     href={`tel:${c.phone.replace(/\s/g, "")}`}
-                    className={`flex min-h-16 items-center gap-4 rounded-field px-4 py-2 ${i === 0 ? "bg-brand-coral-dark text-white" : "bg-brand-mist"}`}
+                    className={`flex min-h-16 items-center gap-4 rounded-field px-4 py-2 ${i === 0 ? "bg-pe-danger text-white" : "bg-pe-teal-soft"}`}
                   >
                     <Phone aria-hidden className="size-6" strokeWidth={1.75} />
                     <span className="flex-1">

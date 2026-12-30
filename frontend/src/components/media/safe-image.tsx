@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageOff } from "lucide-react";
+import { ImageOff } from "@/components/ui/icons";
 import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
 import { cx } from "@/lib/utils";
@@ -38,7 +38,7 @@ export function SafeImage({
   return (
     <div
       className={cx(
-        "relative shrink-0 overflow-hidden bg-brand-mist",
+        "relative shrink-0 overflow-hidden bg-pe-teal-soft",
         round ? "rounded-full" : !bleed && "rounded-card",
         className,
       )}
@@ -47,7 +47,7 @@ export function SafeImage({
         <div
           role={alt ? "img" : undefined}
           aria-label={alt || undefined}
-          className="absolute inset-0 grid place-items-center text-brand-teal/60"
+          className="absolute inset-0 grid place-items-center text-pe-teal/60"
         >
           <ImageOff aria-hidden className="size-1/3 max-h-10 max-w-10" strokeWidth={1.5} />
         </div>

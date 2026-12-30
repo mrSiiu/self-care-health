@@ -10,7 +10,7 @@ import { Empty } from "@/components/ui";
 /** Chỉ ẩn hiện giao diện. Khi có backend, quyền phải được kiểm tra ở máy chủ. */
 export function RoleGate({ allow, children }: { allow: Role[]; children: React.ReactNode }) {
   const { account, ready } = useStore();
-  const login = `/dang-nhap?tiep=${encodeURIComponent(usePathname())}`;
+  const login = `/login?next=${encodeURIComponent(usePathname())}`;
   // Chưa đọc xong phiên đăng nhập thì khoan báo thiếu quyền
   if (!ready) return null;
   if (!account)

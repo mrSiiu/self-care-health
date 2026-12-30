@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { StoreProvider } from "@/store";
+import "@flaticon/flaticon-uicons/css/solid/rounded.css";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +13,7 @@ export const metadata: Metadata = {
     "Gửi đơn thuốc cho dược sĩ duyệt, nhắc giờ uống và quản lý tủ thuốc cho sinh viên, du học sinh, người đi làm xa nhà.",
 };
 
-export const viewport: Viewport = { themeColor: "#0F4C4A" };
+export const viewport: Viewport = { themeColor: "#1E3A8A" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,13 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Đến nội dung chính
         </a>
-        <StoreProvider>
-          <SiteHeader />
-          <main id="noi-dung" className="flex-1">
-            {children}
-          </main>
-          <SiteFooter />
-        </StoreProvider>
+        <StoreProvider>{children}</StoreProvider>
       </body>
     </html>
   );

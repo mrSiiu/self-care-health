@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { Printer } from "lucide-react";
+import { Printer } from "@/components/ui/icons";
 import { useState } from "react";
 import { Banner, Card, Field, Notice } from "@/components/ui";
 import { DEMO_TODAY, PROFILE, getMedicine } from "@/mocks";
@@ -83,18 +83,18 @@ export function Travel() {
             {valid ? (
               <p className="mt-4 font-medium">Chuyến đi {days} ngày</p>
             ) : (
-              <p role="alert" className="mt-4 font-medium text-[#a12d1a]">
+              <p role="alert" className="mt-4 font-medium text-pe-danger">
                 Ngày về phải sau ngày đi.
               </p>
             )}
             <h2 className="mt-6 text-xl font-semibold">Chọn thuốc từ tủ</h2>
-            <ul className="mt-2 divide-y divide-brand-line">
+            <ul className="mt-2 divide-y divide-pe-border">
               {rows.map((r) => (
                 <li key={r.id}>
                   <label className="flex cursor-pointer items-center gap-3 py-3">
                     <input
                       type="checkbox"
-                      className="size-5 accent-brand-teal"
+                      className="size-5 accent-pe-teal"
                       checked={!off.includes(r.id)}
                       onChange={(e) =>
                         setOff((o) => (e.target.checked ? o.filter((x) => x !== r.id) : [...o, r.id]))
@@ -103,16 +103,16 @@ export function Travel() {
                     <span className="flex-1 font-medium">
                       {r.med.name}
                       {r.expired && (
-                        <strong className="block text-sm text-brand-coral-dark">
+                        <strong className="block text-sm text-pe-danger">
                           Hết hạn {dmy(r.expiry)}, {valid ? "trước ngày về" : "không nên mang"}
                         </strong>
                       )}
                     </span>
-                    <span className="text-right text-brand-muted">
+                    <span className="text-right text-pe-muted">
                       {!valid || r.need === 0 ? (
                         "Dùng khi cần"
                       ) : r.need > r.left ? (
-                        <strong className="text-brand-coral-dark">
+                        <strong className="text-pe-danger">
                           Thiếu {r.need - r.left} {r.med.unit}
                         </strong>
                       ) : (
@@ -132,7 +132,7 @@ export function Travel() {
                   <label className="flex cursor-pointer gap-3 py-2.5">
                     <input
                       type="checkbox"
-                      className="mt-1 size-5 shrink-0 accent-brand-teal"
+                      className="mt-1 size-5 shrink-0 accent-pe-teal"
                       checked={checked.includes(i)}
                       onChange={() =>
                         setChecked((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))
@@ -144,7 +144,7 @@ export function Travel() {
               ))}
             </ul>
             <div className="mt-4">
-              <Notice tone="peach" title="Quy định mỗi nước mỗi khác">
+              <Notice tone="amber" title="Quy định mỗi nước mỗi khác">
                 Có thuốc bán bình thường ở Việt Nam nhưng bị hạn chế ở nước khác. Trang này không thay được
                 việc hỏi cơ quan nước đến.
               </Notice>
@@ -175,14 +175,14 @@ export function Travel() {
               ["Dị ứng thuốc / Drug allergy", PROFILE.allergies.join(", ")],
             ].map(([k, v]) => (
               <div key={k}>
-                <dt className="inline text-brand-muted">{k}: </dt>
+                <dt className="inline text-pe-muted">{k}: </dt>
                 <dd className="inline font-medium">{v}</dd>
               </div>
             ))}
           </dl>
           <table className="mt-5 w-full min-w-[600px] text-left">
             <thead>
-              <tr className="border-b-2 border-brand-teal">
+              <tr className="border-b-2 border-pe-teal">
                 <th scope="col" className="py-2 pr-4">
                   Thuốc / Medicine
                 </th>
@@ -196,7 +196,7 @@ export function Travel() {
             </thead>
             <tbody>
               {picked.map((r) => (
-                <tr key={r.id} className="border-b border-brand-line align-top">
+                <tr key={r.id} className="border-b border-pe-border align-top">
                   <td className="py-3 pr-4">
                     <span className="font-semibold">{r.med.name}</span>
                     <br />
@@ -210,7 +210,7 @@ export function Travel() {
               ))}
             </tbody>
           </table>
-          <p className="mt-4 text-brand-muted">
+          <p className="mt-4 text-pe-muted">
             Bản tự kê khai, cần kèm đơn của bác sĩ. / Self-declared, please refer to the attached
             prescription.
           </p>

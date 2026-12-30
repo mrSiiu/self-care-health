@@ -1,0 +1,3 @@
+# Phụ thuộc chạy dịch vụ FastAPI.
+fastapi==0.168.5
+uvicorn==0.58.0

@@ -29,9 +29,9 @@ export function AdminCatalog() {
           />
         </label>
       </PageHeader>
-      <Card className="overflow-x-auto !p-0">
+      <Card className="overflow-x-auto p-0!">
         <table className="w-full min-w-[860px] text-left">
-          <thead className="bg-brand-mist">
+          <thead className="bg-pe-teal-soft">
             <tr>
               {["Thuốc", "Số đăng ký", "Loại", "Giá", "Hiển thị"].map((h) => (
                 <th key={h} scope="col" className="px-5 py-3 font-semibold">
@@ -44,13 +44,13 @@ export function AdminCatalog() {
             {list.map((m) => {
               const visible = !hiddenMedicines.includes(m.slug);
               return (
-                <tr key={m.slug} className="border-t border-brand-line">
+                <tr key={m.slug} className="border-t border-pe-border">
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-4">
                       <SafeImage src={images.product_placeholder} alt="" className="size-14" sizes="56px" />
                       <div>
                         <p className="font-semibold">{m.name}</p>
-                        <p className="text-brand-muted">{m.ingredients.join(", ")}</p>
+                        <p className="text-pe-muted">{m.ingredients.join(", ")}</p>
                       </div>
                     </div>
                   </td>
@@ -79,7 +79,7 @@ export function AdminCatalog() {
           </tbody>
         </table>
         {!list.length && (
-          <p className="p-8 text-center text-brand-muted">Không thấy thuốc nào khớp &quot;{q}&quot;.</p>
+          <p className="p-8 text-center text-pe-muted">Không thấy thuốc nào khớp &quot;{q}&quot;.</p>
         )}
       </Card>
     </>

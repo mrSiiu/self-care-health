@@ -1,7 +1,7 @@
 "use client";
 
 import { images } from "@/assets/images";
-import { Pause, Play, Plus, Trash2 } from "lucide-react";
+import { Pause, Play, Plus, Trash2 } from "@/components/ui/icons";
 import { useState } from "react";
 import { SafeImage } from "@/components/media/safe-image";
 import { Badge, Banner, Card, Empty, Field, Notice } from "@/components/ui";
@@ -19,7 +19,7 @@ export function Cabinet() {
     left: "10",
     perDay: "0",
     expiry: "2027-12-31",
-    status: "du-tru" as CabinetItem["status"],
+    status: "reserve" as CabinetItem["status"],
   });
   const dup = duplicateIngredients(cabinet);
   const formDup = duplicateIngredients([...cabinet, form]).filter((d) =>
@@ -51,7 +51,7 @@ export function Cabinet() {
     return (
       <section>
         <h2 className="mb-4 text-2xl font-semibold">
-          {title} <span className="font-normal text-brand-muted">({list.length})</span>
+          {title} <span className="font-normal text-pe-muted">({list.length})</span>
         </h2>
         {!list.length && <Empty title="Chưa có thuốc ở mục này" />}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -60,13 +60,13 @@ export function Cabinet() {
             const exp = daysFromToday(c.expiry);
             const allergy = allergyHits(c.slug, PROFILE.allergies);
             return (
-              <Card key={c.id} className="flex gap-4 !p-4">
+              <Card key={c.id} className="flex gap-4 p-4!">
                 <SafeImage src={images.product_placeholder} alt="" className="size-24" sizes="96px" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-lg font-semibold">{med.name}</h3>
                     <button
-                      className="-mt-1 grid size-10 shrink-0 place-items-center rounded-field text-brand-muted hover:bg-brand-mist"
+                      className="-mt-1 grid size-10 shrink-0 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
                       aria-label={`Bỏ ${med.name} khỏi tủ`}
                       onClick={() => {
                         patch((s) => ({ cabinet: s.cabinet.filter((x) => x.id !== c.id) }));
@@ -76,22 +76,22 @@ export function Cabinet() {
                       <Trash2 aria-hidden className="size-5" />
                     </button>
                   </div>
-                  <p className="text-brand-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
+                  <p className="text-pe-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
                   <p>
                     Còn {c.left} {med.unit}
-                    {c.perDay > 0 && c.status === "dang-dung"
+                    {c.perDay > 0 && c.status === "in_use"
                       ? `, đủ ${Math.floor(c.left / c.perDay)} ngày`
                       : ""}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {exp < 0 ? (
-                      <Badge tone="coral">Đã hết hạn {dmy(c.expiry)}</Badge>
+                      <Badge tone="danger">Đã hết hạn {dmy(c.expiry)}</Badge>
                     ) : exp <= 30 ? (
-                      <Badge tone="peach">Hết hạn sau {exp} ngày</Badge>
+                      <Badge tone="amber">Hết hạn sau {exp} ngày</Badge>
                     ) : (
                       <Badge>Hạn dùng {dmy(c.expiry)}</Badge>
                     )}
-                    {allergy.length > 0 && <Badge tone="coral">Bạn dị ứng {allergy.join(", ")}</Badge>}
+                    {allergy.length > 0 && <Badge tone="danger">Bạn dị ứng {allergy.join(", ")}</Badge>}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1">
                     <button
@@ -100,13 +100,13 @@ export function Cabinet() {
                         patch((s) => ({
                           cabinet: s.cabinet.map((x) =>
                             x.id === c.id
-                              ? { ...x, status: status === "dang-dung" ? "du-tru" : "dang-dung" }
+                              ? { ...x, status: status === "in_use" ? "reserve" : "in_use" }
                               : x,
                           ),
                         }))
                       }
                     >
-                      {status === "dang-dung" ? (
+                      {status === "in_use" ? (
                         <>
                           <Pause aria-hidden className="size-5" /> Chuyển sang dự trữ
                         </>
@@ -192,19 +192,19 @@ export function Cabinet() {
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value as CabinetItem["status"] })}
                 >
-                  <option value="du-tru">Dự trữ</option>
-                  <option value="dang-dung">Đang dùng</option>
+                  <option value="reserve">Dự trữ</option>
+                  <option value="in_use">Đang dùng</option>
                 </select>
               </Field>
             </div>
             <div className="mt-4 grid gap-3">
               {formDup.map((d) => (
-                <Notice key={d.ingredient} tone="coral" title={`Trùng hoạt chất ${d.ingredient}`}>
+                <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
                   {d.names.join(" và ")} cùng chứa chất này. Hỏi dược sĩ trước khi dùng cả hai.
                 </Notice>
               ))}
               {formAllergy.length > 0 && (
-                <Notice tone="coral" title={`Hồ sơ của bạn ghi dị ứng ${formAllergy.join(", ")}`}>
+                <Notice tone="danger" title={`Hồ sơ của bạn ghi dị ứng ${formAllergy.join(", ")}`}>
                   Chưa dùng thuốc này khi chưa hỏi bác sĩ.
                 </Notice>
               )}
@@ -224,15 +224,15 @@ export function Cabinet() {
       {dup.length > 0 && (
         <div className="mb-8 grid gap-3">
           {dup.map((d) => (
-            <Notice key={d.ingredient} tone="coral" title={`Trùng hoạt chất ${d.ingredient}`}>
+            <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
               {d.names.join(" và ")} đang dùng cùng lúc. Uống cả hai có thể quá liều, hãy hỏi dược sĩ trước.
             </Notice>
           ))}
         </div>
       )}
       <div className="grid gap-10">
-        {section("dang-dung", "Đang dùng")}
-        {section("du-tru", "Dự trữ")}
+        {section("in_use", "Đang dùng")}
+        {section("reserve", "Dự trữ")}
       </div>
     </>
   );

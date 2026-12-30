@@ -1,8 +1,14 @@
 spring:
+  jmx:
+    enabled: ${BACKEND_JMX_METRICS_ENABLED:false}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: tram-thuoc-xa-nha
   datasource:
-    # Mặc định dùng khi chạy backend ngoài Docker cùng docker-compose.dev.yml. Mật khẩu luôn lấy từ môi trường.
+    # Mặc định dùng khi chạy backend ngoài Docker cùng infra/compose.dev.yml. Mật khẩu luôn lấy từ môi trường.
     url: ${DB_URL:jdbc:postgresql://localhost:5434/tram_thuoc}
     username: ${DB_USER:tram_thuoc}
     password: ${DB_PASSWORD}
@@ -10,9 +16,16 @@ spring:
 server:
   shutdown: graceful
 
-# Chỉ mở GET /api/v1/health, trả {"status":"UP"} khi kết nối được CSDL
+logging:
+  pattern:
+    level: "%5p [requestId:%X{requestId:-}]"
+
+# Chỉ mở health trong các endpoint Actuator.
 management:
   endpoints:
+    jmx:
+      exposure:
+        include: metrics
     web:
       base-path: /api/v1
       exposure:
@@ -22,3 +35,8 @@ management:
   endpoint:
     health:
       show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        pharmacy.outbox.projection.lag: true

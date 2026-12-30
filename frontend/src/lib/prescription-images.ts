@@ -7,8 +7,8 @@
  *   savePrescriptionImage  -> xin URL tải lên có chữ ký, rồi PUT ảnh
  *   loadPrescriptionImage  -> xin URL xem có hạn, máy chủ kiểm tra quyền trước khi cấp
  */
-const DB = "tram-thuoc-xa-nha";
-const STORE = "anh-don-thuoc";
+const DB = "self-care-health";
+const STORE = "prescription-images";
 const MAX_SIDE = 1600;
 
 export const MAX_UPLOAD_MB = 15;
@@ -35,7 +35,7 @@ function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDB
   });
 }
 
-/** Thu nhỏ và nén ngay trên máy người dùng. Vẽ lại qua canvas cũng bỏ vị trí GPS trong ảnh chụp. */
+/** Downscale and compress locally in the browser; redrawing on canvas also strips EXIF GPS. */
 export async function compressImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const ratio = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -44,12 +44,12 @@ export async function compressImage(file: File): Promise<Blob> {
   canvas.height = Math.round(bitmap.height * ratio);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Trình duyệt không hỗ trợ canvas");
-  // Ảnh PNG trong suốt cần nền trắng để chữ vẫn đọc được
+  // Transparent PNGs need a white background so prescription text remains legible
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  // Trình duyệt không xuất được WebP sẽ tự trả PNG, nên đổi sang JPEG cho nhẹ
+  // Browsers without WebP encoding return PNG, so fall back to JPEG for smaller size
   const encode = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.82));
   let blob = await encode("image/webp");
   if (blob?.type !== "image/webp") blob = await encode("image/jpeg");
@@ -70,6 +70,6 @@ export async function clearPrescriptionImages() {
   try {
     await run("readwrite", (store) => store.clear());
   } catch {
-    /* Trình duyệt chặn IndexedDB thì không có gì để xóa */
+    /* IndexedDB blocked; nothing to clear */
   }
 }
