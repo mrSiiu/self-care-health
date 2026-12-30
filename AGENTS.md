@@ -8,5 +8,4 @@
 - Đơn thuốc cần đúng người sở hữu và phải qua bước dược sĩ duyệt theo nghiệp vụ hiện có. Giữ kiểm tra ở cả backend và CSDL. Tạo migration mới sau V5, giữ nguyên migration đã phát hành.
 - AI phục vụ thu thập thông tin, tóm tắt và chuyển tiếp. Giữ quyết định chuyên môn ở người có trách nhiệm. Cấm AI chẩn đoán, kê đơn, đề xuất thuốc/liều hoặc tự thêm hàng vào giỏ.
 - Chatbot và checkout là hai luồng độc lập. Không đưa transcript, ảnh đơn và định danh vào URL, log, analytics, fixtures hoặc nhà cung cấp AI bên ngoài mặc định. Chỉ dùng dữ liệu giả trong CI.
-- archive/ddxplus/ là mã lịch sử. Không import, build hoặc triển khai archive trong hệ thống hiện hành.
 - Chạy các kiểm tra liên quan trong CI và báo những bước chưa chạy. Phát triển trên nhánh tính năng, dùng PR để rà soát thay đổi; giữ bí mật ngoài Git.

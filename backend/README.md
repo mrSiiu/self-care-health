@@ -4,8 +4,6 @@
 
 Xem [Dual-Track Conversion Pattern cho backend](dual-track-conversion-pattern.md) để triển khai hai nhánh OTC và ETC, giỏ tách lượt đặt và kho theo lô.
 
-Xem [Non-Functional Requirements](../docs/non-functional-requirements.md) để biết tiêu chí nghiệm thu backend và các mục tiêu vận hành cần đo.
-
 ## Cấu trúc module
 
 | Module | Trách nhiệm |
@@ -40,4 +38,4 @@ Chạy Spring Boot ngoài Docker bằng `./mvnw spring-boot:run`. Xem [hướng 
 - Các endpoint quản trị qua HTTP chỉ công bố `/api/v1/health`. Khi cần xem metrics tại máy chạy JVM, bật `BACKEND_JMX_METRICS_ENABLED=true` và dùng JMX cục bộ. Cấu hình này không bật JMX từ xa.
 - Dùng `http.server.requests` để xem lưu lượng, độ trễ theo mẫu route và trạng thái HTTP. Lọc `POST /api/v1/me/orders` với mã `409` để theo dõi xung đột checkout.
 - Dùng `pharmacy.intake.fallback` để đếm lượt hỏi đáp chuyển sang phương án dự phòng do lỗi gọi hoặc phản hồi không hợp lệ. `pharmacy.outbox.projection.lag` ghi thời gian từ lúc tạo sự kiện đến khi xử lý thành công. `pharmacy.outbox.projection.errors` đếm lượt worker lỗi.
-- Kiểm tra p95 bằng kịch bản tải trong tài liệu NFR hoặc bằng hệ thống thu thập histogram đã cấu hình. Đo mức sẵn sàng và diễn tập khôi phục trong môi trường dành riêng cho kiểm thử vận hành.
+- Kiểm tra p95 bằng kịch bản tải hoặc bằng hệ thống thu thập histogram đã cấu hình. Đo mức sẵn sàng và diễn tập khôi phục trong môi trường dành riêng cho kiểm thử vận hành.

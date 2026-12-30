@@ -4,11 +4,9 @@
 !.env.example
 *.local
 
-# Dữ liệu DDXPlus và mô hình (file lớn, tải riêng)
+# Dữ liệu lớn, tải riêng
 data/raw/
 data/processed/
-archive/ddxplus/models/*.pkl
-archive/ddxplus/models/*.joblib
 
 # Java / Maven
 backend/target/

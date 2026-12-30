@@ -109,4 +109,4 @@ Trạng thái trong tủ thuốc gồm `DANG_DUNG`, `DU_TRU` và `DA_HET`. Danh 
 
 ## Phạm vi triển khai
 
-CSDL dùng migration V1–V9. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế.
+CSDL dùng migration V1–V10. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế.

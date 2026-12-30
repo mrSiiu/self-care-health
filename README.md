@@ -1,6 +1,6 @@
 # Trạm Thuốc Xa Nhà
 
-Web nhà thuốc cho sinh viên, du học sinh và người đi làm xa nhà. Người dùng gửi ảnh đơn thuốc, AI đọc, người dùng xác nhận, dược sĩ duyệt, rồi mới đặt thuốc và nhận nhắc uống.
+Web nhà thuốc cho sinh viên, du học sinh và người đi làm xa nhà. Người dùng gửi ảnh đơn thuốc, tự nhập và xác nhận các dòng thuốc, dược sĩ duyệt, rồi mới đặt thuốc và nhận nhắc uống. Chức năng AI đọc ảnh đơn thuốc chưa có trong repo.
 
 > Đồ án học tập, dùng dữ liệu minh họa. AI không gợi ý thuốc, liều hay chẩn đoán. Web không có chức năng kê đơn.
 
@@ -8,7 +8,7 @@ Xem [kiến trúc và lộ trình](docs/architecture.md), [thiết kế nghiệp
 
 ## Hiện có gì
 
-- Sáu dịch vụ chạy bằng Docker Compose, CSDL 34 bảng với các luật chặn ở tầng dữ liệu.
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 42 bảng (migration V1–V10) với các luật chặn ở tầng dữ liệu.
 - Giao diện có chế độ **demo** và chế độ **API** cho danh mục, đơn thuốc, đặt thuốc và trợ lý.
 - Backend có API danh mục, tài khoản, đơn thuốc, đặt thuốc và hỏi đáp chuyển tiếp. Xem [tài liệu API](docs/backend-api.md).
 
@@ -55,7 +55,7 @@ Các cổng chỉ mở trên máy này: PostgreSQL 5434, MinIO 9000 và 9001, Ma
 
 ## Kiểm tra CSDL
 
-Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 34:
+Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 42:
 
 ```bash
 docker compose --env-file .env -f infra/compose.yml exec postgres psql -U tram_thuoc -d tram_thuoc -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'"
@@ -95,6 +95,5 @@ npm test
 | [ai/](ai/) | FastAPI nội bộ cho trợ lý hỏi đáp và xử lý đầu vào |
 | [infra/](infra/) | Docker Compose và hướng dẫn chạy |
 | [docs/](docs/) | Kiến trúc, luồng, API dự kiến và tài liệu nghiệp vụ |
-| [archive/ddxplus/](archive/ddxplus/) | Mã dự đoán bệnh của đề tài cũ, ngoài build và CI |
 
 [GitHub Actions](.github/workflows/ci.yml) kiểm tra frontend, backend, AI và cấu hình Compose khi mở PR vào main. Dịch vụ AI dùng kịch bản hỏi đáp nội bộ.
