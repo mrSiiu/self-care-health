@@ -18,9 +18,20 @@ Tiền tố các đường dẫn là `/api/v1`. API riêng nhận `Authorization
 ## Luồng đơn thuốc
 
 1. Tải lên dưới dạng multipart, trường `file`. Nhận JPEG hoặc PNG tối đa 5 MB. Ảnh lưu MinIO riêng tư. Hiện trả 202 với `status: CHO_XAC_NHAN` để người dùng nhập tay.
-2. Đọc phiên bản và gửi `{ "version": 0, "prescribedDate": "YYYY-MM-DD", "items": [{ "name": "...", "quantity": 1, "usage": "..." }] }` vào API sửa dòng.
+2. Đọc phiên bản và gửi `{ "version": 0, "prescribedDate": "YYYY-MM-DD", "items": [{ "name": "...", "quantity": 1, "usage": "...", "dosePerTime": "1 viên", "timesPerDay": 2, "days": 5 }] }` vào API sửa dòng. `dosePerTime` (tối đa 60 ký tự), `timesPerDay` (1–24) và `days` (1–365) là tùy chọn.
 3. Xác nhận bằng `{ "version": <phiên bản hiện tại> }`. Dược sĩ nhận đơn trong tối đa 15 phút và đọc ảnh qua API đã xác thực. Lượt xem của dược sĩ được ghi nhật ký.
 4. Dược sĩ gửi `{ "version": <phiên bản hiện tại>, "status": "DA_DUYET", "items": [{ "lineId": "<uuid>", "medicineId": "<uuid>", "quantity": 1 }] }`. `TU_CHOI` và `KHUYEN_DI_KHAM` yêu cầu `reason`.
+5. Khi duyệt, mỗi dòng nhận thêm `dosePerTime`, `timesPerDay`, `days`, `usage` tùy chọn để sửa cho khớp ảnh đơn. Bỏ trường hoặc gửi null thì giữ giá trị cũ. Chuỗi trống xóa `dosePerTime` hoặc `usage`. Có thay đổi thì dòng mang `edited: true` và hệ thống ghi nhật ký `SUA_CACH_DUNG_DON_THUOC`, không ghi nội dung sửa. Dược sĩ đã duyệt gửi duyệt lại nhận 409.
+
+API xem đơn và phản hồi nhận đơn trả trong từng dòng:
+
+| Trường | Nội dung |
+| --- | --- |
+| `dosePerTime`, `timesPerDay`, `days`, `usage` | Liều mỗi lần, số lần mỗi ngày, số ngày và cách dùng. Null khi chưa ghi nhận. |
+| `confidence` | Độ tin cậy từ 0 đến 1 của kết quả đọc. Null khi dòng nhập tay. |
+| `boundingBox` | JSON tọa độ khung chữ trên ảnh, hoặc null. |
+| `edited` | Người dùng hoặc dược sĩ đã nhập hay sửa dòng. |
+| `needsReview` | `true` khi `confidence` dưới 0,98. `false` khi dòng nhập tay. |
 
 ## Đặt thuốc
 
@@ -70,7 +81,7 @@ Gọi `/handoff` với `{ "version": <phiên bản hiện tại>, "consent": tru
 | PUT, DELETE | /me/cabinet/{id} | Sửa số lượng, hạn dùng, trạng thái hoặc xóa mục của mình. |
 | GET | /me/dashboard | Liều tiếp theo của đơn `DA_DUYET`, số đơn thuốc đang xử lý, số đơn đặt đang mở và số mục tủ thuốc đang dùng. |
 | POST | /me/prescriptions/{id}/schedule | Tạo lịch cho một dòng đã xác nhận, được duyệt số lượng lớn hơn 0, trong đơn `DA_DUYET`. Trả 409 kèm lý do nếu chưa đủ điều kiện. |
-| GET | /me/doses?from=YYYY-MM-DD&to=YYYY-MM-DD | Xem lịch theo ngày trong múi giờ đã lưu trên lịch. Chỉ trả liều của đơn `DA_DUYET`. |
+| GET | /me/doses?from=YYYY-MM-DD&to=YYYY-MM-DD | Xem lịch theo ngày trong múi giờ đã lưu trên lịch. Chỉ trả liều của đơn `DA_DUYET`. Mỗi liều kèm `dosePerTime` và `usage`, có thể null. |
 | POST | /me/doses/{id}/taken | Ghi đã uống. Gửi lại trả thời điểm ghi nhận ban đầu. Trả 404 nếu đơn không còn `DA_DUYET`. |
 
 Ví dụ lập lịch cho một dòng đơn. `times` nhận từ một đến sáu giờ do người dùng nhập, `start` là ngày bắt đầu theo múi giờ hồ sơ.

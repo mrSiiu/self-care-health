@@ -75,7 +75,8 @@ class JdbcReminderRepository implements ReminderRepository {
   public List<Dose> list(UUID owner, LocalDate from, LocalDate to) {
     return db.sql("""
         SELECT l.id, s.id AS schedule_id, dd.id AS line_id, coalesce(t.ten, dd.ten_ai_doc) AS medicine,
-               l.du_kien_luc AS due_at, l.trang_thai AS status, l.ghi_nhan_luc AS taken_at
+               l.du_kien_luc AS due_at, l.trang_thai AS status, l.ghi_nhan_luc AS taken_at,
+               dd.lieu_moi_lan AS dose_per_time, dd.cach_dung_goc AS usage
         FROM lieu_uong l JOIN lich_uong s ON s.id = l.lich_uong_id
         JOIN dong_don_thuoc dd ON dd.id = s.dong_don_id JOIN don_thuoc d ON d.id = dd.don_thuoc_id
         LEFT JOIN thuoc t ON t.id = dd.thuoc_id
@@ -95,7 +96,8 @@ class JdbcReminderRepository implements ReminderRepository {
         WHERE l.lich_uong_id = s.id AND l.id = :dose AND d.nguoi_dung_id = :owner
           AND d.trang_thai = 'DA_DUYET'
         RETURNING l.id, s.id AS schedule_id, dd.id AS line_id, coalesce(t.ten, dd.ten_ai_doc) AS medicine,
-                  l.du_kien_luc AS due_at, l.trang_thai AS status, l.ghi_nhan_luc AS taken_at
+                  l.du_kien_luc AS due_at, l.trang_thai AS status, l.ghi_nhan_luc AS taken_at,
+               dd.lieu_moi_lan AS dose_per_time, dd.cach_dung_goc AS usage
         """).param("owner", owner).param("dose", dose).query(Dose.class).optional();
   }
 }

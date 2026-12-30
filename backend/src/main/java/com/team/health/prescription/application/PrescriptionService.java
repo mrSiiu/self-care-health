@@ -2,15 +2,21 @@ package com.team.health.prescription.application;
 
 import static com.team.health.shared.BusinessException.*;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.team.health.prescription.domain.DosageInstruction;
 import com.team.health.prescription.domain.ReviewPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -144,7 +150,7 @@ public class PrescriptionService {
     Header header = loadForDecision(id, pharmacist, decision.status());
     ReviewPolicy.requireVersion(header.version(), decision.version());
     if (decision.status() == DecisionStatus.DA_DUYET) {
-      approveLines(id, header, decision.items());
+      approveLines(id, header, pharmacist, decision.items());
     } else if (decision.reason() == null || decision.reason().isBlank() ||
         (decision.items() != null && !decision.items().isEmpty())) {
       throw badRequest("Cần lý do và không gửi dòng duyệt khi từ chối hoặc khuyên đi khám.");
@@ -154,18 +160,22 @@ public class PrescriptionService {
 
   private Header loadForDecision(UUID id, UUID pharmacist, DecisionStatus status) {
     if (status == DecisionStatus.DA_DUYET) {
-      return loadClaimed(id, pharmacist, true);
+      return repository.findClaimed(id, pharmacist, true).orElseThrow(() ->
+          repository.isApprovedBy(id, pharmacist)
+              ? conflict("Đơn đã duyệt nên không sửa được. Hãy thu hồi nếu duyệt nhầm.") : missing());
     }
     return repository.lockForRejection(id, pharmacist).orElseThrow(() -> missing());
   }
 
-  private void approveLines(UUID id, Header header, List<ReviewLine> items) {
+  private void approveLines(UUID id, Header header, UUID pharmacist, List<ReviewLine> items) {
     if (items == null || items.isEmpty() || items.stream().noneMatch(line -> line.quantity() > 0)) {
       throw badRequest("Cần duyệt ít nhất một dòng có số lượng lớn hơn 0.");
     }
     if ("DON_BAC_SI".equals(header.type()) && header.prescribedDate() == null) {
       throw conflict("Đơn bác sĩ cần có ngày kê trước khi duyệt.");
     }
+    var current = repository.listLines(header).stream().collect(Collectors.toMap(Line::id, Function.identity()));
+    boolean corrected = false;
     var lines = new HashSet<UUID>();
     for (var item : items) {
       if (!lines.add(item.lineId()) || (item.quantity() > 0 && item.medicineId() == null)) {
@@ -175,7 +185,21 @@ public class PrescriptionService {
       if (changed != 1) {
         throw conflict("Dòng thuốc không hợp lệ hoặc số lượng vượt quá đơn.");
       }
+      corrected |= correctInstruction(current.get(item.lineId()), item);
     }
+    if (corrected) {
+      audit(pharmacist, header.owner(), "SUA_CACH_DUNG_DON_THUOC");
+    }
+  }
+
+  private boolean correctInstruction(Line line, ReviewLine item) {
+    var before = new DosageInstruction(line.dosePerTime(), line.timesPerDay(), line.days(), line.usage());
+    var after = before.correctedWith(item.dosePerTime(), item.timesPerDay(), item.days(), item.usage());
+    if (after.equals(before)) {
+      return false;
+    }
+    repository.correctInstruction(line.id(), after);
+    return true;
   }
 
   private Header loadOwned(UUID id, UUID owner, boolean lock) {
@@ -214,7 +238,14 @@ public class PrescriptionService {
   public record Attachment(boolean png, InputStream stream) {}
   public record Header(UUID id, UUID owner, String type, String status, LocalDate prescribedDate,
                 String imageKey, int version, String reason) {}
-  public record Line(UUID id, String name, UUID medicineId, Integer requestedQuantity, int approvedQuantity, String usage) {}
+  public record Line(UUID id, String name, UUID medicineId, Integer requestedQuantity, int approvedQuantity, String usage,
+              String dosePerTime, Integer timesPerDay, Integer days, BigDecimal confidence,
+              @JsonRawValue String boundingBox, boolean edited) {
+    @JsonProperty
+    public boolean needsReview() {
+      return ReviewPolicy.needsReview(confidence);
+    }
+  }
   public record View(UUID id, String status, String type, LocalDate prescribedDate, int version,
               String reason, boolean hasImage, List<Line> items) {}
   public record QueueEntry(UUID id, OffsetDateTime createdAt, String type, int version) {}
@@ -222,8 +253,11 @@ public class PrescriptionService {
   public record Draft(@NotNull @PositiveOrZero Integer version, LocalDate prescribedDate,
                @NotEmpty @Size(max = 50) List<@Valid @NotNull DraftLine> items) {}
   public record DraftLine(@NotBlank @Size(max = 255) String name, @NotNull @Positive Integer quantity,
-                   @Size(max = 500) String usage) {}
-  public record ReviewLine(@NotNull UUID lineId, UUID medicineId, @NotNull @PositiveOrZero Integer quantity) {}
+                   @Size(max = 500) String usage, @Size(max = 60) String dosePerTime,
+                   @Min(1) @Max(24) Integer timesPerDay, @Min(1) @Max(365) Integer days) {}
+  public record ReviewLine(@NotNull UUID lineId, UUID medicineId, @NotNull @PositiveOrZero Integer quantity,
+                    @Size(max = 60) String dosePerTime, @Min(1) @Max(24) Integer timesPerDay,
+                    @Min(1) @Max(365) Integer days, @Size(max = 500) String usage) {}
   public enum DecisionStatus { DA_DUYET, TU_CHOI, KHUYEN_DI_KHAM }
   public record Decision(@NotNull @PositiveOrZero Integer version, @NotNull DecisionStatus status,
                   @Size(max = 500) String reason, @Size(max = 50) List<@Valid @NotNull ReviewLine> items) {}
