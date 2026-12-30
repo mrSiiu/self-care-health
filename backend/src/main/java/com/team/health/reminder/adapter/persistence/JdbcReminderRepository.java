@@ -27,19 +27,18 @@ class JdbcReminderRepository implements ReminderRepository {
   @Override
   public Optional<Prescription> lockOwnedPrescription(UUID prescription, UUID owner) {
     return db.sql("""
-        SELECT d.xac_nhan_luc IS NOT NULL AND d.trang_thai NOT IN ('TU_CHOI', 'KHUYEN_DI_KHAM') AS confirmed,
-               u.mui_gio AS zone
+        SELECT d.trang_thai AS status, u.mui_gio AS zone
         FROM don_thuoc d JOIN nguoi_dung u ON u.id = d.nguoi_dung_id
         WHERE d.id = :prescription AND d.nguoi_dung_id = :owner FOR UPDATE OF d
         """).param("prescription", prescription).param("owner", owner).query(Prescription.class).optional();
   }
 
   @Override
-  public boolean isConfirmedLine(UUID prescription, UUID line) {
+  public Optional<PrescriptionLine> findLine(UUID prescription, UUID line) {
     return db.sql("""
-        SELECT EXISTS (SELECT 1 FROM dong_don_thuoc
-                       WHERE id = :line AND don_thuoc_id = :prescription AND da_xac_nhan)
-        """).param("line", line).param("prescription", prescription).query(Boolean.class).single();
+        SELECT da_xac_nhan AS confirmed, so_luong_duyet AS approved_quantity
+        FROM dong_don_thuoc WHERE id = :line AND don_thuoc_id = :prescription
+        """).param("line", line).param("prescription", prescription).query(PrescriptionLine.class).optional();
   }
 
   @Override
@@ -80,7 +79,7 @@ class JdbcReminderRepository implements ReminderRepository {
         FROM lieu_uong l JOIN lich_uong s ON s.id = l.lich_uong_id
         JOIN dong_don_thuoc dd ON dd.id = s.dong_don_id JOIN don_thuoc d ON d.id = dd.don_thuoc_id
         LEFT JOIN thuoc t ON t.id = dd.thuoc_id
-        WHERE d.nguoi_dung_id = :owner AND d.trang_thai NOT IN ('TU_CHOI', 'KHUYEN_DI_KHAM')
+        WHERE d.nguoi_dung_id = :owner AND d.trang_thai = 'DA_DUYET'
           AND (l.du_kien_luc AT TIME ZONE s.mui_gio)::date BETWEEN :from AND :to
         ORDER BY l.du_kien_luc, l.id
         """).param("owner", owner).param("from", from).param("to", to).query(Dose.class).list();
@@ -94,7 +93,7 @@ class JdbcReminderRepository implements ReminderRepository {
         FROM lich_uong s JOIN dong_don_thuoc dd ON dd.id = s.dong_don_id
         JOIN don_thuoc d ON d.id = dd.don_thuoc_id LEFT JOIN thuoc t ON t.id = dd.thuoc_id
         WHERE l.lich_uong_id = s.id AND l.id = :dose AND d.nguoi_dung_id = :owner
-          AND d.trang_thai NOT IN ('TU_CHOI', 'KHUYEN_DI_KHAM')
+          AND d.trang_thai = 'DA_DUYET'
         RETURNING l.id, s.id AS schedule_id, dd.id AS line_id, coalesce(t.ten, dd.ten_ai_doc) AS medicine,
                   l.du_kien_luc AS due_at, l.trang_thai AS status, l.ghi_nhan_luc AS taken_at
         """).param("owner", owner).param("dose", dose).query(Dose.class).optional();

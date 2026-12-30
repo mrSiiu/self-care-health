@@ -22,7 +22,7 @@ class JdbcDashboardQuery implements DashboardQuery {
           FROM lieu_uong l JOIN lich_uong s ON s.id = l.lich_uong_id
           JOIN dong_don_thuoc dd ON dd.id = s.dong_don_id JOIN don_thuoc d ON d.id = dd.don_thuoc_id
           LEFT JOIN thuoc t ON t.id = dd.thuoc_id
-          WHERE d.nguoi_dung_id = :owner AND d.trang_thai NOT IN ('TU_CHOI', 'KHUYEN_DI_KHAM')
+          WHERE d.nguoi_dung_id = :owner AND d.trang_thai = 'DA_DUYET'
             AND l.trang_thai = 'CHO' AND l.du_kien_luc >= now()
           ORDER BY l.du_kien_luc, l.id LIMIT 1
         )

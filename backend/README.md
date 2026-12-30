@@ -20,7 +20,7 @@ Xem [Dual-Track Conversion Pattern cho backend](dual-track-conversion-pattern.md
 
 Mỗi module có lớp `application` chứa ca sử dụng, cổng và biên giao dịch. `domain` chứa các luật thuần Java khi module có luật cần tách riêng. `adapter.web` xác thực, phân vai và xử lý HTTP. `adapter.persistence` và `adapter.integration` triển khai các cổng PostgreSQL, MinIO và FastAPI.
 
-Chat gọi ca sử dụng tư vấn để tạo yêu cầu. Tư vấn gọi ca sử dụng đơn thuốc để lập phiếu. Các truy vấn tổng hợp như dashboard nằm trong adapter đọc. Checkout đọc và khóa đơn, giá và tồn trong cùng giao dịch PostgreSQL. Giữ các ràng buộc và trigger tồn tại trong CSDL. Migration V7 bổ sung chỉ mục cho truy vấn đọc và thu hồi phiên. V8–V9 bổ sung đơn vị bán, giỏ, outbox, đề xuất giữ thuốc và đối chiếu báo giá checkout. V10 bổ sung dữ liệu vận hành theo chi nhánh. `ModuleBoundariesTest` kiểm tra hướng phụ thuộc và chu trình giữa các module.
+Chat gọi ca sử dụng tư vấn để tạo yêu cầu. Tư vấn gọi ca sử dụng đơn thuốc để lập phiếu. Các truy vấn tổng hợp như dashboard nằm trong adapter đọc. Checkout đọc và khóa đơn, giá và tồn trong cùng giao dịch PostgreSQL. Giữ các ràng buộc và trigger tồn tại trong CSDL. Migration V7 bổ sung chỉ mục cho truy vấn đọc và thu hồi phiên. V8–V9 bổ sung đơn vị bán, giỏ, outbox, đề xuất giữ thuốc và đối chiếu báo giá checkout. V10 bổ sung dữ liệu vận hành theo chi nhánh. V11 chỉ cho tạo lịch uống từ dòng đã duyệt và thêm cột lưu kết quả đọc đơn. `ModuleBoundariesTest` kiểm tra hướng phụ thuộc và chu trình giữa các module.
 
 ## Chạy và kiểm tra
 

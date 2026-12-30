@@ -2,6 +2,7 @@ package com.team.health.reminder.application;
 
 import static com.team.health.shared.BusinessException.*;
 
+import com.team.health.reminder.domain.SchedulePolicy;
 import jakarta.validation.constraints.*;
 import java.time.*;
 import java.util.ArrayList;
@@ -21,9 +22,10 @@ public class ReminderService {
   @Transactional
   public UUID schedule(UUID owner, UUID prescriptionId, Schedule input) {
     var prescription = reminders.lockOwnedPrescription(prescriptionId, owner).orElseThrow(() -> missing());
-    if (!prescription.confirmed() || !reminders.isConfirmedLine(prescriptionId, input.lineId())) {
-      throw conflict("Chỉ lập lịch từ dòng đơn đã được xác nhận.");
-    }
+    SchedulePolicy.requireApprovedPrescription(prescription.status());
+    var line = reminders.findLine(prescriptionId, input.lineId())
+        .orElseThrow(() -> conflict("Dòng thuốc không thuộc đơn này."));
+    SchedulePolicy.requireApprovedLine(line.confirmed(), line.approvedQuantity());
 
     var zone = ZoneId.of(prescription.zone());
     var times = input.times().stream().distinct().sorted().toList();
@@ -76,7 +78,8 @@ public class ReminderService {
 
   public record Schedule(@NotNull UUID lineId, @NotNull LocalDate start, @NotNull @Min(1) @Max(90) Integer days,
                   @NotEmpty @Size(max = 6) List<@NotNull LocalTime> times) {}
-  public record Prescription(boolean confirmed, String zone) {}
+  public record Prescription(String status, String zone) {}
+  public record PrescriptionLine(boolean confirmed, int approvedQuantity) {}
   public record SavedSchedule(UUID id, LocalDate start, int days, String zone, List<LocalTime> times) {}
   public record Dose(UUID id, UUID scheduleId, UUID lineId, String medicine, OffsetDateTime dueAt, String status,
               OffsetDateTime takenAt) {}

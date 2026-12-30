@@ -68,10 +68,10 @@ Gọi `/handoff` với `{ "version": <phiên bản hiện tại>, "consent": tru
 | PUT, DELETE | /me/allergies/{ingredientId} | Thêm, sửa hoặc bỏ một dị ứng theo mã hoạt chất. PUT nhận `note`. |
 | GET, POST | /me/cabinet | GET trả danh sách và hoạt chất trùng. POST nhận `medicineId`, `remaining`, `expiresOn`, `status`. |
 | PUT, DELETE | /me/cabinet/{id} | Sửa số lượng, hạn dùng, trạng thái hoặc xóa mục của mình. |
-| GET | /me/dashboard | Liều tiếp theo, số đơn thuốc đang xử lý, số đơn đặt đang mở và số mục tủ thuốc đang dùng. |
-| POST | /me/prescriptions/{id}/schedule | Tạo lịch cho một dòng đã xác nhận. |
-| GET | /me/doses?from=YYYY-MM-DD&to=YYYY-MM-DD | Xem lịch theo ngày trong múi giờ đã lưu trên lịch. |
-| POST | /me/doses/{id}/taken | Ghi đã uống. Gửi lại trả thời điểm ghi nhận ban đầu. |
+| GET | /me/dashboard | Liều tiếp theo của đơn `DA_DUYET`, số đơn thuốc đang xử lý, số đơn đặt đang mở và số mục tủ thuốc đang dùng. |
+| POST | /me/prescriptions/{id}/schedule | Tạo lịch cho một dòng đã xác nhận, được duyệt số lượng lớn hơn 0, trong đơn `DA_DUYET`. Trả 409 kèm lý do nếu chưa đủ điều kiện. |
+| GET | /me/doses?from=YYYY-MM-DD&to=YYYY-MM-DD | Xem lịch theo ngày trong múi giờ đã lưu trên lịch. Chỉ trả liều của đơn `DA_DUYET`. |
+| POST | /me/doses/{id}/taken | Ghi đã uống. Gửi lại trả thời điểm ghi nhận ban đầu. Trả 404 nếu đơn không còn `DA_DUYET`. |
 
 Ví dụ lập lịch cho một dòng đơn. `times` nhận từ một đến sáu giờ do người dùng nhập, `start` là ngày bắt đầu theo múi giờ hồ sơ.
 
@@ -109,4 +109,4 @@ Trạng thái trong tủ thuốc gồm `DANG_DUNG`, `DU_TRU` và `DA_HET`. Danh 
 
 ## Phạm vi triển khai
 
-CSDL dùng migration V1–V10. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế.
+CSDL dùng migration V1–V11. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế.

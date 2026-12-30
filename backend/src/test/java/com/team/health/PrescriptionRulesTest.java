@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Final database-level guard tests for L1 and L2 triggers added in V1, V4, and V5. */
+/** Final database-level guard tests for L1, L2 and L4 triggers added in V1, V4, V5, and V11. */
 class PrescriptionRulesTest extends DatabaseIntegrationTest {
   private static final String TODAY_VN = "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
 
@@ -152,6 +152,36 @@ class PrescriptionRulesTest extends DatabaseIntegrationTest {
       expectBlocked("L1: don chua duoc duyet",
           "INSERT INTO dong_dat_thuoc (dat_thuoc_id, dong_don_id, so_luong) VALUES (?, ?, 1)", newOrder, lineId);
     }
+  }
+
+  // ---- L4 from V11 ----
+
+  @Test
+  @DisplayName("11. Dose schedules require an approved prescription, a confirmed line and a positive quantity")
+  void blockScheduleUnlessLineIsApproved() {
+    String expectedError = "L4: dong don chua duoc xac nhan va duyet";
+    String addSchedule = "INSERT INTO lich_uong (dong_don_id, bat_dau, so_ngay, gio_uong, mui_gio)"
+        + " VALUES (?, CURRENT_DATE, 1, ARRAY['08:00']::time[], 'Asia/Ho_Chi_Minh')";
+    UUID rx = createPrescription("DON_BAC_SI");
+    UUID approvedLine = addLine(rx, 1, rxMedicineId);
+    UUID zeroLine = addLine(rx, 2, otcMedicineId);
+    expectBlocked(expectedError, addSchedule, approvedLine);
+    submitForReview(rx);
+    db.update("UPDATE dong_don_thuoc SET so_luong_duyet = 2 WHERE id = ?", approvedLine);
+    expectBlocked(expectedError, addSchedule, approvedLine);
+
+    approve(rx, approvedLine, 2);
+    expectBlocked(expectedError, addSchedule, zeroLine);
+    db.update("UPDATE dong_don_thuoc SET da_xac_nhan = false WHERE id = ?", approvedLine);
+    expectBlocked(expectedError, addSchedule, approvedLine);
+    db.update("UPDATE dong_don_thuoc SET da_xac_nhan = true WHERE id = ?", approvedLine);
+    assertThat(db.update(addSchedule, approvedLine)).isEqualTo(1);
+
+    UUID revoked = createPrescription("DON_BAC_SI");
+    UUID revokedLine = addLine(revoked, 1, rxMedicineId);
+    approve(revoked, revokedLine, 2);
+    db.update("UPDATE don_thuoc SET trang_thai = 'TU_CHOI', ly_do = 'Approved by mistake' WHERE id = ?", revoked);
+    expectBlocked(expectedError, addSchedule, revokedLine);
   }
 
   // ---- Helpers ----
