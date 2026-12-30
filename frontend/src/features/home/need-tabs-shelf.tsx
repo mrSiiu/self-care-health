@@ -77,7 +77,7 @@ export function NeedTabsShelf() {
     <section className="bg-transparent py-10 sm:py-14">
       <div className={container}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Thuốc theo nhóm nhu cầu</h2>
+          <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">Thuốc theo nhóm nhu cầu</h2>
           <Link
             href="/medicines"
             className="inline-flex items-center gap-0.5 text-sm font-semibold text-pe-teal hover:underline"

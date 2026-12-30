@@ -44,7 +44,7 @@ export function OfferingsStrip() {
   return (
     <section className="border-b border-pe-border bg-white py-10 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h2 className="text-2xl font-bold text-pe-ink">Khám phá dịch vụ của chúng tôi</h2>
+        <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">Khám phá dịch vụ của chúng tôi</h2>
         <ul className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4 lg:grid-cols-9">
           {OFFERINGS.map(({ label, icon: Icon, href, onClick, ribbon }) => {
             const tile = (

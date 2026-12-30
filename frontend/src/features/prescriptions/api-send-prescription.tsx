@@ -193,7 +193,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
     return (
       <Card className="mx-auto max-w-2xl py-12 text-center">
         <FileCheck2 aria-hidden className="mx-auto size-14 text-pe-teal" />
-        <h1 className="mt-4 text-3xl font-bold text-pe-ink">Đã gửi đơn cho dược sĩ</h1>
+        <h1 className="mt-4 text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Đã gửi đơn cho dược sĩ</h1>
         <p className="mx-auto mt-3 max-w-md text-pe-muted">
           Mã đơn: <strong className="text-pe-ink">{rx.id.slice(0, 8)}</strong> · Trạng thái:{" "}
           <strong>Chờ duyệt</strong>. Thuốc kê đơn chỉ đặt được sau khi dược sĩ duyệt.

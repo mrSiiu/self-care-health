@@ -1,6 +1,9 @@
 package com.team.health.order.adapter.persistence;
 
 import com.team.health.order.application.PrescriptionEvents;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,13 +18,13 @@ class JdbcPrescriptionEvents implements PrescriptionEvents {
 
   @Override
   @Transactional
-  public void projectBatch() {
+  public List<Duration> projectBatch() {
     var events = db.sql("""
         SELECT id FROM su_kien_mua_thuoc WHERE xu_ly_luc IS NULL
         ORDER BY tao_luc, id LIMIT 50 FOR UPDATE SKIP LOCKED
-        """).query(java.util.UUID.class).list();
+        """).query(UUID.class).list();
     if (events.isEmpty()) {
-      return;
+      return List.of();
     }
 
     db.sql("""
@@ -38,6 +41,9 @@ class JdbcPrescriptionEvents implements PrescriptionEvents {
         WHERE s.id IN (:events) AND s.loai = 'PrescriptionRevoked'
           AND a.don_thuoc_id = s.doi_tuong_id AND a.phien_ban_duyet < s.phien_ban
         """).param("events", events).update();
-    db.sql("UPDATE su_kien_mua_thuoc SET xu_ly_luc = now() WHERE id IN (:events)").param("events", events).update();
+    return db.sql("""
+        UPDATE su_kien_mua_thuoc SET xu_ly_luc = statement_timestamp() WHERE id IN (:events)
+        RETURNING greatest(0, extract(epoch FROM (xu_ly_luc - tao_luc)) * 1000)::bigint
+        """).param("events", events).query(Long.class).list().stream().map(Duration::ofMillis).toList();
   }
 }

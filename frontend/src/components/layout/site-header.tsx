@@ -156,7 +156,7 @@ export function SiteHeader() {
 
   const dropdownItemCls = (isActive?: boolean) =>
     cx(
-      "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-teal-soft hover:text-pe-teal",
+      "flex min-h-11 items-center gap-3 rounded-none px-3 py-2 text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-teal-soft hover:text-pe-teal",
       isActive && "bg-pe-teal-soft text-pe-teal",
     );
 
@@ -308,7 +308,7 @@ export function SiteHeader() {
       <button
         type="button"
         onClick={leave}
-        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-danger-soft hover:text-pe-danger"
+        className="flex min-h-11 w-full items-center gap-3 rounded-none px-3 py-2 text-left text-[15px] font-medium text-pe-ink transition-colors hover:bg-pe-danger-soft hover:text-pe-danger"
       >
         <LogOut aria-hidden className="size-4.5 text-pe-muted" /> Đăng xuất
       </button>
@@ -370,7 +370,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "account" && (
-                  <div className="absolute right-0 z-30 mt-3 w-72 rounded-2xl border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute right-0 z-30 mt-3 w-72 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <span
                       aria-hidden
                       className="absolute -top-2 right-8 size-3.5 rotate-45 border-t border-l border-pe-border bg-white"
@@ -477,7 +477,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "supplements" && (
-                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
                       href="/medicines?category=Vitamin"
                       onClick={() => setOpen(null)}
@@ -537,7 +537,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "derma" && (
-                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute left-0 z-30 mt-2 w-72 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
                       href="/medicines?category=D%E1%BB%8B%20%E1%BB%A9ng"
                       onClick={() => setOpen(null)}
@@ -599,7 +599,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "medicines" && (
-                  <div className="absolute left-1/2 z-30 mt-2 w-[440px] -translate-x-1/2 rounded-card border border-pe-border bg-white p-3 shadow-elevated">
+                  <div className="absolute left-1/2 z-30 mt-2 w-[440px] -translate-x-1/2 rounded-t-none rounded-b-card border border-pe-border bg-white p-3 shadow-elevated">
                     <div className="mb-2 grid grid-cols-2 gap-1.5 border-b border-pe-border pb-2">
                       <Link
                         href="/medicines?type=otc"
@@ -673,7 +673,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "personal" && (
-                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
                       href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
                       onClick={() => setOpen(null)}
@@ -741,7 +741,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "devices" && (
-                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute left-0 z-30 mt-2 w-64 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
                       href="/cabinet"
                       onClick={() => setOpen(null)}
@@ -796,7 +796,7 @@ export function SiteHeader() {
                   />
                 </button>
                 {open === "health" && (
-                  <div className="absolute right-0 z-30 mt-2 w-64 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                  <div className="absolute right-0 z-30 mt-2 w-64 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
                       href="/diseases"
                       onClick={() => setOpen(null)}
@@ -856,7 +856,7 @@ export function SiteHeader() {
                     />
                   </button>
                   {open === "rx" && (
-                    <div className="absolute right-0 z-30 mt-2 w-52 rounded-card border border-pe-border bg-white p-2 shadow-elevated">
+                    <div className="absolute right-0 z-30 mt-2 w-52 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                       <Link
                         href="/submit-prescription"
                         onClick={() => setOpen(null)}

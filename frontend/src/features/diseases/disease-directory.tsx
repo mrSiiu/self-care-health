@@ -111,7 +111,7 @@ export function DiseaseDirectory() {
         </nav>
 
         <div className="mx-auto max-w-2xl text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-pe-ink sm:text-4xl">
+          <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">
             Tìm hiểu về Bệnh
           </h1>
           <p className="mt-2 text-sm leading-6 text-pe-muted sm:text-base">

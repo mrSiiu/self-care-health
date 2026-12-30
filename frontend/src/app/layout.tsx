@@ -1,10 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { AssistantWidget } from "@/features/assistant/assistant-widget";
-import { ConsultationWidget } from "@/features/consultation/consultation-widget";
-import { AuthDrawer } from "@/features/auth/auth-drawer";
-import { CartDrawer } from "@/features/orders/cart-drawer";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { StoreProvider } from "@/store";
 import "@flaticon/flaticon-uicons/css/solid/rounded.css";
 import "@fontsource/be-vietnam-pro/400.css";
@@ -31,17 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Đến nội dung chính
         </a>
-        <StoreProvider>
-          <SiteHeader />
-          <main id="noi-dung" className="flex-1">
-            {children}
-          </main>
-          <SiteFooter />
-          <AssistantWidget />
-          <ConsultationWidget />
-          <AuthDrawer />
-          <CartDrawer />
-        </StoreProvider>
+        <StoreProvider>{children}</StoreProvider>
       </body>
     </html>
   );

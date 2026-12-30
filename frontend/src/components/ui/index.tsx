@@ -44,7 +44,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-5 font-semibold",
+        "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] leading-5 font-semibold",
         TONES[tone],
       )}
     >
@@ -66,10 +66,10 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-pe-border pb-5">
       <div className="max-w-2xl">
-        <h1 className="text-2xl leading-tight font-bold tracking-tight text-pe-ink sm:text-3xl">
+        <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">
           {title}
         </h1>
-        {desc && <p className="mt-1.5 text-sm leading-6 text-pe-muted">{desc}</p>}
+        {desc && <p className="mt-1.5 text-base leading-6 text-pe-body">{desc}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2.5">{children}</div>}
     </div>
@@ -93,10 +93,10 @@ export function Banner({
   return (
     <div className="mb-8 grid overflow-hidden rounded-card bg-gradient-to-r from-pe-teal-deep via-pe-teal-dark to-pe-teal text-white shadow-elevated md:grid-cols-[1.3fr_1fr]">
       <div className="p-6 sm:p-9">
-        <h1 className="text-2xl leading-tight font-bold tracking-tight text-white sm:text-3xl">
+        <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-white sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">
           {title}
         </h1>
-        <p className="mt-2.5 max-w-xl text-sm leading-6 text-white/90 sm:text-base">{desc}</p>
+        <p className="mt-2.5 max-w-xl text-base leading-6 text-white/90">{desc}</p>
         {children && <div className="mt-5 flex flex-wrap gap-3">{children}</div>}
       </div>
       <SafeImage src={image} alt={alt} bleed preload className="min-h-52" />
@@ -154,8 +154,8 @@ export function Field({
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="rounded-card border border-dashed border-pe-border-strong bg-white px-6 py-12 text-center shadow-card">
-      <p className="text-lg font-semibold text-pe-ink">{title}</p>
-      {children && <div className="mx-auto mt-2 max-w-md text-sm leading-6 text-pe-muted">{children}</div>}
+      <p className="text-lg leading-[1.35] font-semibold text-pe-ink sm:text-xl">{title}</p>
+      {children && <div className="mx-auto mt-2 max-w-md text-base leading-6 text-pe-muted">{children}</div>}
     </div>
   );
 }

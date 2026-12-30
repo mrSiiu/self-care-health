@@ -158,7 +158,7 @@ export function DiseaseLookupSection() {
           <span className="grid size-8 place-items-center rounded-full bg-pe-teal text-white">
             <Plus aria-hidden className="size-4.5" />
           </span>
-          <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Bệnh</h2>
+          <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">Bệnh</h2>
           <span aria-hidden className="h-4 w-px bg-pe-border-strong" />
           <Link
             href="/diseases"

@@ -17,3 +17,9 @@
 - Khi bổ sung sự kiện cho chỉ mục, đề xuất hoặc thông báo, ghi transactional outbox trong giao dịch nghiệp vụ và xử lý sau commit. Consumer chống xử lý trùng theo mã sự kiện, kiểm tra phiên bản và dùng payload tối thiểu. Giữ ảnh đơn, transcript và thông tin liên hệ ngoài payload sự kiện, URL, log, analytics và fixtures.
 
 Khi rà soát thay đổi, dùng tiêu chí nghiệm thu trong pattern cho phần đã sửa. Báo các bước kiểm thử chưa chạy.
+
+## Yêu cầu phi chức năng
+
+- Đối chiếu [Non-Functional Requirements](../docs/non-functional-requirements.md) trước khi thay đổi xác thực, luồng dữ liệu nhạy cảm, checkout, lưu trữ hoặc tích hợp nội bộ. Phân biệt yêu cầu đã có kiểm thử với ngưỡng vận hành đề xuất.
+- Giữ metrics ngoài HTTP công khai. Với metrics và log, dùng tên route mẫu, trạng thái HTTP, mã lỗi hữu hạn và mã yêu cầu kỹ thuật. Tránh đặt đường dẫn thô, ảnh đơn, nội dung hỏi đáp, token và dữ liệu liên hệ trong nhãn metrics hoặc log.
+- Khi sửa checkout hoặc phân bổ tồn, kiểm tra rollback, retry và tranh tồn bằng dữ liệu giả trên PostgreSQL. Nếu thay đổi giới hạn thời gian hoặc cơ chế fallback AI, kiểm tra cả tình huống dịch vụ chậm hoặc lỗi.

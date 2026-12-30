@@ -293,7 +293,7 @@ function DemoCart() {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Xác nhận đặt thuốc</h1>
+          <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Xác nhận đặt thuốc</h1>
           <Badge tone="amber">Dữ liệu minh họa</Badge>
         </div>
 
@@ -438,7 +438,7 @@ function DemoCart() {
             <ChevronRight aria-hidden className="size-3.5 text-pe-subtle" />
             <span className="font-semibold text-pe-teal">Giỏ hàng &amp; Đặt thuốc</span>
           </nav>
-          <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Giỏ hàng của bạn</h1>
+          <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Giỏ hàng của bạn</h1>
         </div>
         <Badge tone="amber">Dữ liệu minh họa</Badge>
       </div>

@@ -55,7 +55,7 @@ export function HealthCheckBanner() {
                 <Sparkles aria-hidden className="size-3.5 text-pe-teal-soft" />
                 Hỗ trợ chuẩn bị thông tin
               </span>
-              <h2 className="mt-3 text-2xl font-bold text-white sm:text-3xl">
+              <h2 className="mt-3 text-2xl leading-[1.3] font-bold tracking-tight text-white sm:text-[30px] sm:leading-[1.25]">
                 Kiểm tra &amp; Hỏi đáp sức khỏe
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-white/85">

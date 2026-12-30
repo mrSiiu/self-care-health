@@ -37,12 +37,7 @@ public class OrderService {
       throw badRequest("Cần địa chỉ giao hàng.");
     }
     String address = request.receipt() == Receipt.GIAO_HANG ? request.address().strip() : null;
-    var quantities = new HashMap<UUID, Item>();
-    for (var item : request.items()) {
-      if (quantities.putIfAbsent(item.lineId(), item) != null) {
-        throw badRequest("Không gửi trùng dòng đơn thuốc.");
-      }
-    }
+    var quantities = indexItems(request.items());
 
     // Serialize retries for the same buyer before reserving approved quantities or lots.
     repository.lockBuyer(user).orElseThrow(BusinessException::missing);
@@ -77,6 +72,24 @@ public class OrderService {
     }
     cart.removeOrdered(user, orderId);
     return detail(user, orderId);
+  }
+
+  @Transactional
+  public Quote quote(UUID owner, UUID prescription, int version, UUID branch, List<Item> items) {
+    var lines = prepare(owner, prescription, version, branch, Receipt.TAI_QUAY, Payment.TAI_QUAY, indexItems(items));
+    BigDecimal total = lines.stream().map(PreparedLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+    CheckoutPolicy.requireTotalWithinLimit(total);
+    return new Quote(total, lines.stream().anyMatch(line -> line.line().prescription()));
+  }
+
+  private Map<UUID, Item> indexItems(List<Item> items) {
+    var indexed = new HashMap<UUID, Item>();
+    for (var item : items) {
+      if (indexed.putIfAbsent(item.lineId(), item) != null) {
+        throw badRequest("Không gửi trùng dòng đơn thuốc.");
+      }
+    }
+    return indexed;
   }
 
   private boolean sameQuotedTotal(BigDecimal saved, BigDecimal requested) {
@@ -188,5 +201,6 @@ public class OrderService {
   public record OrderView(UUID id, UUID prescriptionId, UUID branchId, Receipt receipt, Payment payment, String address,
                    String status, BigDecimal total, OffsetDateTime createdAt, List<Line> items) {}
   public record Line(UUID lineId, int quantity, BigDecimal unitPrice, String unitCode, int unitFactor, int baseQuantity) {}
+  public record Quote(BigDecimal total, boolean pickupOnly) {}
   public record SaleUnit(String code, int factor, BigDecimal price) {}
 }

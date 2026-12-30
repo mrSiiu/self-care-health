@@ -99,7 +99,7 @@ export function CategoryCarousel() {
             <span className="grid size-8 place-items-center rounded-full bg-pe-teal text-white">
               <LayoutDashboard aria-hidden className="size-4" />
             </span>
-            <h2 className="text-xl font-bold text-pe-ink sm:text-2xl">Danh mục nổi bật</h2>
+            <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">Danh mục nổi bật</h2>
           </div>
           <Link
             href="/medicines"

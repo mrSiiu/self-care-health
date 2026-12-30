@@ -121,6 +121,31 @@ export interface ApiConsultation {
 export interface ApiConsultationMessage {
   content: string;
   createdAt: string;
+  senderRole?: string;
+}
+
+export interface ApiSafetyFlag {
+  ingredientId: string;
+  ingredient: string;
+  allergy: boolean;
+  activeMedicines: number;
+  reviewedMedicines: number;
+}
+
+export interface ApiDoctorPatient {
+  id: string;
+  name: string;
+}
+
+export interface ApiDoctorAdherence {
+  taken: number;
+  missed: number;
+  pending: number;
+}
+
+export interface ApiDoctorPatientReport {
+  patient: ApiDoctorPatient;
+  past30Days: ApiDoctorAdherence;
 }
 
 export interface ApiConsultationView {
@@ -418,13 +443,52 @@ export function apiDecidePharmacistPrescription(
   });
 }
 
+export function apiSafetyCheckPharmacistPrescription(
+  token: string,
+  id: string,
+  payload: { version: number; medicineIds: string[] },
+) {
+  return request<ApiSafetyFlag[]>(
+    `/pharmacist/prescriptions/${encodeURIComponent(id)}/safety-check`,
+    {
+      method: "POST",
+      token,
+      json: payload,
+    },
+  );
+}
+
 // ---------- Pharmacist Consultations ----------
 export function apiListPharmacistConsultations(token: string) {
   return request<ApiConsultation[]>("/pharmacist/consultations", { token });
 }
 
+export function apiGetPharmacistConsultation(token: string, id: string) {
+  return request<ApiConsultationView>(`/pharmacist/consultations/${encodeURIComponent(id)}`, {
+    token,
+  });
+}
+
 export function apiClaimPharmacistConsultation(token: string, id: string) {
   return request<ApiConsultationView>(`/pharmacist/consultations/${encodeURIComponent(id)}/claim`, {
+    method: "POST",
+    token,
+  });
+}
+
+export function apiSendPharmacistConsultationMessage(token: string, id: string, text: string) {
+  return request<ApiConsultationMessage>(
+    `/pharmacist/consultations/${encodeURIComponent(id)}/messages`,
+    {
+      method: "POST",
+      token,
+      json: { text },
+    },
+  );
+}
+
+export function apiClosePharmacistConsultation(token: string, id: string) {
+  return request<void>(`/pharmacist/consultations/${encodeURIComponent(id)}/close`, {
     method: "POST",
     token,
   });
@@ -439,6 +503,25 @@ export function apiIssueConsultationPrescription(
     method: "POST",
     token,
     json: draft,
+  });
+}
+
+// ---------- Doctor Sharing & Reports ----------
+export function apiListDoctorPatients(token: string) {
+  return request<ApiDoctorPatient[]>("/doctor/patients", { token });
+}
+
+export function apiGetDoctorPatientReport(token: string, patientId: string) {
+  return request<ApiDoctorPatientReport>(
+    `/doctor/patients/${encodeURIComponent(patientId)}/report`,
+    { token },
+  );
+}
+
+export function apiAcceptDoctorShare(token: string, patientId: string) {
+  return request<void>(`/doctor/shares/${encodeURIComponent(patientId)}/accept`, {
+    method: "POST",
+    token,
   });
 }
 
@@ -502,4 +585,232 @@ export function apiHandoffChatSession(
     token,
     json: payload,
   });
+}
+
+// ---------- Pharmacist Branch Operations (V10) ----------
+export interface ApiBranchCustomer {
+  id: string;
+  name: string;
+  maskedPhone: string;
+}
+
+export interface ApiBranchPastOrder {
+  id: string;
+  createdAt: string;
+  status: string;
+  total: number;
+  products: string[];
+}
+
+export interface ApiBranchCustomerLookup {
+  customer: ApiBranchCustomer;
+  orders: ApiBranchPastOrder[];
+}
+
+export interface ApiCounterPayment {
+  cash: number;
+  transfer: number;
+  transferReference?: string | null;
+}
+
+export interface ApiCounterReceipt {
+  id: string;
+  orderId: string;
+  cash: number;
+  transfer: number;
+  transferReference: string | null;
+  collectedAt: string;
+}
+
+export interface ApiShiftTotals {
+  cash: number;
+  transfer: number;
+  total: number;
+  receipts: number;
+}
+
+export interface ApiShiftEntry {
+  id: string;
+  orderId: string;
+  cash: number;
+  transfer: number;
+  collectedAt: string;
+}
+
+export interface ApiShiftSummary {
+  branchId: string;
+  from: string;
+  to: string;
+  totals: ApiShiftTotals;
+  entries: ApiShiftEntry[];
+}
+
+export interface ApiAssistedOrderItem {
+  lineId: string;
+  quantity: number;
+  unitCode?: string | null;
+}
+
+export interface ApiAssistedOrderDraft {
+  customerId: string;
+  prescriptionId: string;
+  approvedVersion: number;
+  items: ApiAssistedOrderItem[];
+}
+
+export interface ApiAssistedOrderProposal {
+  id: string;
+  branchId: string;
+  prescriptionId: string;
+  approvedVersion: number;
+  quotedTotal: number;
+  pickupOnly: boolean;
+  status: string;
+  orderId: string | null;
+  createdAt: string;
+  items: ApiAssistedOrderItem[];
+}
+
+export interface ApiInvoice {
+  id: string;
+  orderId: string;
+  status: "PENDING" | "RETRYABLE" | "ISSUED" | string;
+  invoiceNumber: string | null;
+  issuedAt: string | null;
+}
+
+export type ApiTransferState = "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
+
+export interface ApiTransferDraft {
+  destination: string;
+  sourceLot: string;
+  quantity: number;
+}
+
+export interface ApiTransferTransition {
+  target: ApiTransferState;
+  receivedQuantity?: number | null;
+}
+
+export interface ApiTransfer {
+  id: string;
+  source: string;
+  destination: string;
+  sourceLot: string;
+  medicineId: string;
+  batch: string;
+  expiresOn: string;
+  quantity: number;
+  status: ApiTransferState;
+  createdAt: string;
+  dispatchedAt: string | null;
+  receivedAt: string | null;
+}
+
+export function apiLookupBranchCustomer(token: string, branchId: string, phone: string) {
+  return request<ApiBranchCustomerLookup>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/customers/lookup`,
+    { method: "POST", token, json: { phone } },
+  );
+}
+
+export function apiRecordBranchReceipt(
+  token: string,
+  branchId: string,
+  orderId: string,
+  payment: ApiCounterPayment,
+) {
+  return request<ApiCounterReceipt>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/orders/${encodeURIComponent(orderId)}/receipt`,
+    { method: "PUT", token, json: payment },
+  );
+}
+
+export function apiGetBranchShiftSummary(
+  token: string,
+  branchId: string,
+  params: { from: string; to: string; page?: number },
+) {
+  const qs = new URLSearchParams({
+    from: params.from,
+    to: params.to,
+    page: String(params.page ?? 0),
+  });
+  return request<ApiShiftSummary>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/shift-summary?${qs.toString()}`,
+    { token },
+  );
+}
+
+export function apiCreateBranchAssistedOrder(
+  token: string,
+  branchId: string,
+  idempotencyKey: string,
+  draft: ApiAssistedOrderDraft,
+) {
+  return request<ApiAssistedOrderProposal>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/assisted-orders`,
+    { method: "POST", token, idempotencyKey, json: draft },
+  );
+}
+
+export function apiIssueBranchInvoice(token: string, branchId: string, orderId: string) {
+  return request<ApiInvoice>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/orders/${encodeURIComponent(orderId)}/invoice`,
+    { method: "POST", token },
+  );
+}
+
+export function apiGetBranchInvoice(token: string, branchId: string, orderId: string) {
+  return request<ApiInvoice>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/orders/${encodeURIComponent(orderId)}/invoice`,
+    { token },
+  );
+}
+
+export async function apiDownloadBranchInvoicePdf(
+  token: string,
+  branchId: string,
+  orderId: string,
+): Promise<Blob> {
+  const path = `/pharmacist/branches/${encodeURIComponent(branchId)}/orders/${encodeURIComponent(orderId)}/invoice/pdf`;
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await parseErrorMessage(res));
+  }
+  return res.blob();
+}
+
+export function apiListBranchTransfers(token: string, branchId: string, page = 0) {
+  return request<ApiTransfer[]>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/transfers?page=${page}`,
+    { token },
+  );
+}
+
+export function apiCreateBranchTransfer(
+  token: string,
+  branchId: string,
+  idempotencyKey: string,
+  draft: ApiTransferDraft,
+) {
+  return request<ApiTransfer>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/transfers`,
+    { method: "POST", token, idempotencyKey, json: draft },
+  );
+}
+
+export function apiTransitionBranchTransfer(
+  token: string,
+  branchId: string,
+  transferId: string,
+  input: ApiTransferTransition,
+) {
+  return request<ApiTransfer>(
+    `/pharmacist/branches/${encodeURIComponent(branchId)}/transfers/${encodeURIComponent(transferId)}/status`,
+    { method: "PUT", token, json: input },
+  );
 }

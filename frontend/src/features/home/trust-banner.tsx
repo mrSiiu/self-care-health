@@ -42,7 +42,7 @@ export function TrustBanner() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-8 px-4 sm:px-6 lg:flex-row lg:gap-10">
         {/* Cột thương hiệu bên trái */}
         <div className="text-center lg:text-left">
-          <h2 className="text-xl leading-snug font-bold text-pe-ink sm:text-2xl">
+          <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">
             Nhà thuốc trực tuyến tin cậy
             <br />
             cho người sống xa nhà

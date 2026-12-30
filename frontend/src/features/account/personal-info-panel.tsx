@@ -148,7 +148,7 @@ export function PersonalInfoPanel() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Thông tin cá nhân</h1>
+        <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Thông tin cá nhân</h1>
         <p className="mt-1 text-sm text-pe-muted">
           Quản lý hồ sơ thành viên và các nhánh chăm sóc sức khỏe tại Trạm Thuốc Xa Nhà.
         </p>

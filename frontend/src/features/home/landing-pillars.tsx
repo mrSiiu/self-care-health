@@ -57,7 +57,7 @@ export function LandingPillars() {
 
         {/* So sánh 2 điểm vào độc lập */}
         <div className="mt-12 text-center">
-          <h2 className="text-2xl font-bold text-pe-ink sm:text-3xl">
+          <h2 className="text-2xl leading-[1.3] font-bold tracking-tight text-pe-ink sm:text-[30px] sm:leading-[1.25]">
             Hai điểm vào độc lập — Một hành trình an toàn
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-pe-muted sm:text-base">

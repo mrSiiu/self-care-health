@@ -52,6 +52,14 @@
 }
 
 @layer base {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 96px;
@@ -99,7 +107,7 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-center font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-center text-[15px] leading-[1.25] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-base;
   }
   .btn-primary {
     @apply min-h-12 bg-pe-teal px-6 py-3 text-white hover:bg-pe-teal-dark;
@@ -189,5 +197,97 @@
   body,
   main {
     background: #fff !important;
+  }
+}
+/* Pharmacist route shell. The workspace scrolls below the top bar on desktop. */
+.pharmacist-shell {
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  background: var(--color-staff-canvas);
+}
+
+.pharmacist-topbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--color-staff-border);
+  background: var(--color-staff-surface);
+}
+
+.pharmacist-mobile-nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px;
+  background: var(--color-staff-surface);
+  border-block-end: 1px solid var(--color-staff-border);
+}
+
+.pharmacist-sidebar {
+  display: none;
+}
+
+.pharmacist-content {
+  min-inline-size: 0;
+  padding: 12px;
+}
+
+.pharmacist-split {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+
+@media (width >= 64rem) {
+  .pharmacist-shell {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 64px minmax(0, 1fr);
+    block-size: 100vh;
+    block-size: 100dvh;
+  }
+
+  .pharmacist-shell-body {
+    display: contents;
+  }
+
+  .pharmacist-topbar {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+    flex-wrap: nowrap;
+  }
+
+  .pharmacist-mobile-nav {
+    display: none;
+  }
+
+  .pharmacist-sidebar {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    min-block-size: 0;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 8px;
+    color: white;
+    background: var(--color-pe-teal-dark);
+  }
+
+  .pharmacist-content {
+    grid-column: 2;
+    grid-row: 2;
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .pharmacist-split {
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
   }
 }

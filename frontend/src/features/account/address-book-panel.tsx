@@ -122,7 +122,7 @@ export function AddressBookPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Quản lý sổ địa chỉ</h1>
+          <h1 className="text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Quản lý sổ địa chỉ</h1>
           <p className="mt-1 text-sm text-pe-muted">
             Lưu địa chỉ giao hàng thường dùng và xem chi nhánh nhận thuốc tại quầy.
           </p>

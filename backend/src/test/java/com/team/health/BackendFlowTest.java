@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.team.health.order.application.PrescriptionEvents;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -19,6 +23,7 @@ class BackendFlowTest extends DatabaseIntegrationTest {
   @Autowired TestRestTemplate http;
   @Autowired JdbcTemplate db;
   @Autowired PrescriptionEvents prescriptionEvents;
+  @Autowired MeterRegistry meters;
 
   @Test
   void validatesOwnershipReviewsPrescriptionAndReservesStockOnlyOnce() {
@@ -121,8 +126,11 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     var session = body(call(HttpMethod.POST, "/chat/sessions", customer, null, null), HttpStatus.CREATED);
     String path = "/chat/sessions/" + session.get("id").asText();
     assertThat(call(HttpMethod.GET, path, stranger, null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    var fallback = meters.counter("pharmacy.intake.fallback", "reason", "request_failed");
+    double previousFailures = fallback.count();
     var result = body(call(HttpMethod.POST, path + "/messages", customer,
         Map.of("version", 0, "message", "Nội dung minh họa"), null), HttpStatus.OK);
+    assertThat(fallback.count()).isEqualTo(previousFailures + 1);
     assertThat(result.at("/turn/code").asText()).isEqualTo("INTAKE_UNAVAILABLE");
     assertThat(call(HttpMethod.POST, path + "/handoff", customer, Map.of("version", 1, "consent", false), null)
         .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -366,6 +374,55 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     prescriptionEvents.projectBatch();
     assertThat(db.queryForObject("SELECT count(*) FROM de_xuat_giu_thuoc WHERE don_thuoc_id = ?", Integer.class, rxEtc))
         .isZero();
+  }
+
+  @Test
+  void concurrentBuyersCannotReserveTheSameLastUnit() throws Exception {
+    Account first = account();
+    Account second = account();
+    Account reviewer = account();
+    db.update("UPDATE nguoi_dung SET vai_tro = 'DUOC_SI', da_xac_minh = true WHERE id = ?", reviewer.id());
+    UUID branch = insert("INSERT INTO nha_thuoc(ten, dia_chi) VALUES ('Mẫu', 'Mẫu') RETURNING id");
+    UUID medicine = insert("""
+        INSERT INTO thuoc(ten, slug, ke_don, gia) VALUES ('OTC kiểm thử', ?, false, 12000) RETURNING id
+        """, UUID.randomUUID().toString());
+    UUID lot = insert("""
+        INSERT INTO ton_kho(nha_thuoc_id, thuoc_id, so_lo, han_dung, so_luong)
+        VALUES (?, ?, 'DEMO-LAST', CURRENT_DATE + 10, 1) RETURNING id
+        """, branch, medicine);
+    UUID firstRx = newPrescription(first);
+    UUID secondRx = newPrescription(second);
+    UUID firstLine = review(reviewer, first, firstRx, medicine, 1, true);
+    UUID secondLine = review(reviewer, second, secondRx, medicine, 1, true);
+    var waiting = new CountDownLatch(2);
+    var start = new CountDownLatch(1);
+
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var firstOrder = executor.submit(() -> placeAfterStart(first, firstRx, firstLine, branch, waiting, start));
+      var secondOrder = executor.submit(() -> placeAfterStart(second, secondRx, secondLine, branch, waiting, start));
+      boolean buyersReady = waiting.await(5, TimeUnit.SECONDS);
+      start.countDown();
+      assertThat(buyersReady).isTrue();
+      assertThat(List.of(firstOrder.get(10, TimeUnit.SECONDS), secondOrder.get(10, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(HttpStatus.OK.value(), HttpStatus.CONFLICT.value());
+    }
+
+    assertThat(stock(lot)).isZero();
+    assertThat(db.queryForObject("SELECT count(*) FROM dat_thuoc WHERE nha_thuoc_id = ?", Integer.class, branch))
+        .isEqualTo(1);
+    assertThat(db.queryForObject("SELECT sum(so_luong) FROM xuat_lo WHERE ton_kho_id = ?", Integer.class, lot))
+        .isEqualTo(1);
+  }
+
+  private int placeAfterStart(Account account, UUID rx, UUID line, UUID branch,
+                              CountDownLatch waiting, CountDownLatch start) throws InterruptedException {
+    var checkout = Map.of("prescriptionId", rx, "branchId", branch, "receipt", "TAI_QUAY", "payment", "TAI_QUAY",
+        "items", List.of(Map.of("lineId", line, "quantity", 1)));
+    waiting.countDown();
+    if (!start.await(5, TimeUnit.SECONDS)) {
+      throw new IllegalStateException("Checkout start signal was not received");
+    }
+    return call(HttpMethod.POST, "/me/orders", account, checkout, UUID.randomUUID()).getStatusCode().value();
   }
 
   private UUID newPrescription(Account patient) {

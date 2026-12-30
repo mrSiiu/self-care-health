@@ -1,4 +1,6 @@
 spring:
+  jmx:
+    enabled: ${BACKEND_JMX_METRICS_ENABLED:false}
   servlet:
     multipart:
       max-file-size: 5MB
@@ -14,9 +16,16 @@ spring:
 server:
   shutdown: graceful
 
+logging:
+  pattern:
+    level: "%5p [requestId:%X{requestId:-}]"
+
 # Chỉ mở health trong các endpoint Actuator.
 management:
   endpoints:
+    jmx:
+      exposure:
+        include: metrics
     web:
       base-path: /api/v1
       exposure:
@@ -26,3 +35,8 @@ management:
   endpoint:
     health:
       show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        pharmacy.outbox.projection.lag: true

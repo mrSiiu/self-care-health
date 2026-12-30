@@ -3,6 +3,8 @@ package com.team.health.chat.adapter.integration;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.team.health.chat.application.Intake.*;
 import com.team.health.chat.application.Intake;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.Validator;
 import java.time.Duration;
 import java.util.List;
@@ -16,13 +18,18 @@ import org.springframework.web.client.RestClientException;
 class IntakeClient implements Intake {
   private final RestClient client;
   private final Validator validator;
+  private final Counter invalidResponse;
+  private final Counter requestFailure;
 
-  IntakeClient(@Value("${intake.url:http://localhost:8000}") String url, Validator validator) {
+  IntakeClient(@Value("${intake.url:http://localhost:8000}") String url, Validator validator,
+               MeterRegistry registry) {
     var factory = new SimpleClientHttpRequestFactory();
     factory.setConnectTimeout(Duration.ofSeconds(2));
     factory.setReadTimeout(Duration.ofSeconds(4));
     client = RestClient.builder().baseUrl(url).requestFactory(factory).build();
     this.validator = validator;
+    invalidResponse = registry.counter("pharmacy.intake.fallback", "reason", "invalid_response");
+    requestFailure = registry.counter("pharmacy.intake.fallback", "reason", "request_failed");
   }
 
   @Override
@@ -33,8 +40,9 @@ class IntakeClient implements Intake {
       if (result != null && validator.validate(result).isEmpty()) {
         return result;
       }
+      invalidResponse.increment();
     } catch (RestClientException ignored) {
-      // Keep the manual handoff available when the internal service cannot answer.
+      requestFailure.increment();
     }
     return new Turn(Outcome.HANDOFF, "INTAKE_UNAVAILABLE",
         "Trợ lý tạm thời không phản hồi. Bạn có thể gửi yêu cầu hỗ trợ cho dược sĩ.",
