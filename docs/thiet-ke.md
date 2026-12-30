@@ -269,6 +269,7 @@ Trình duyệt chỉ gọi backend; dịch vụ AI nằm trong mạng nội bộ
 | `GET /medicines/{slug}` | Công khai | Chi tiết, kèm `purchaseAction` nếu đã đăng nhập |
 | `POST /me/prescriptions` | Người dùng | Tải ảnh, trả 202 và mã đơn |
 | `GET /me/prescriptions/{id}` | Người dùng | Trạng thái và các dòng |
+| `POST /me/prescriptions/{id}/read` | Người dùng | Đọc ảnh đơn; lỗi thì trả `KHONG_DOC_DUOC` để nhập tay |
 | `PUT /me/prescriptions/{id}/items` | Người dùng | Sửa kết quả đọc |
 | `POST /me/prescriptions/{id}/confirm` | Người dùng | Xác nhận, chuyển Chờ duyệt |
 | `POST /me/orders` | Người dùng | Đặt thuốc; vi phạm L1, L2 trả 409 |

@@ -7,6 +7,7 @@ Tiền tố các đường dẫn là `/api/v1`. API riêng nhận `Authorization
 | Đăng ký, đăng nhập, đăng xuất | POST /auth/register, /auth/login, /auth/logout |
 | Tìm thuốc, chi tiết, điểm bán | GET /medicines?q=&prescription=&page=, /medicines/{slug}, /branches |
 | Tải ảnh, xem và liệt kê đơn của mình | POST /me/prescriptions, GET /me/prescriptions, GET /me/prescriptions/{id} |
+| Đọc ảnh đơn | POST /me/prescriptions/{id}/read |
 | Sửa dòng và xác nhận đơn | PUT /me/prescriptions/{id}/items, POST /me/prescriptions/{id}/confirm |
 | Xem ảnh đơn | GET /me/prescriptions/{id}/image hoặc GET /pharmacist/prescriptions/{id}/image sau khi nhận đơn |
 | Hàng chờ, nhận đơn và quyết định | GET /pharmacist/prescriptions, POST /pharmacist/prescriptions/{id}/claim và /decision |
@@ -17,9 +18,13 @@ Tiền tố các đường dẫn là `/api/v1`. API riêng nhận `Authorization
 
 ## Luồng đơn thuốc
 
-1. Tải lên dưới dạng multipart, trường `file`. Nhận JPEG hoặc PNG tối đa 5 MB. Ảnh lưu MinIO riêng tư. Hiện trả 202 với `status: CHO_XAC_NHAN` để người dùng nhập tay.
+1. Tải lên dưới dạng multipart, trường `file`. Nhận JPEG hoặc PNG tối đa 5 MB. Ảnh lưu MinIO riêng tư. Trả 202 với `status: CHO_XAC_NHAN`. Người dùng yêu cầu đọc ảnh hoặc nhập tay.
+   - Đọc ảnh: gửi `{ "version": 0 }` vào `/read`. API trả 200 với `{ "result": "DA_DOC" | "KHONG_DOC_DUOC", "prescription": {...} }`, `prescription` giống API xem đơn. `DA_DOC` tăng `version` và tạo các dòng thuốc `edited: false`. Tên, số lượng hoặc trường khác không đọc được là null. Ngày kê đọc ra trong tương lai được để null.
+   - `KHONG_DOC_DUOC` khi dịch vụ đọc lỗi, quá giờ, trả dữ liệu sai hoặc không có dòng nào. Đơn giữ nguyên, người dùng nhập tay hoặc thử đọc lại.
+   - Trả 409 khi sai `version`, đơn không ở `CHO_XAC_NHAN`, không có ảnh, đã có dòng thuốc, đã đọc trước đó, hoặc đơn bị sửa trong lúc đọc.
 2. Đọc phiên bản và gửi `{ "version": 0, "prescribedDate": "YYYY-MM-DD", "items": [{ "name": "...", "quantity": 1, "usage": "...", "dosePerTime": "1 viên", "timesPerDay": 2, "days": 5 }] }` vào API sửa dòng. `dosePerTime` (tối đa 60 ký tự), `timesPerDay` (1–24) và `days` (1–365) là tùy chọn.
-3. Xác nhận bằng `{ "version": <phiên bản hiện tại> }`. Dược sĩ nhận đơn trong tối đa 15 phút và đọc ảnh qua API đã xác thực. Lượt xem của dược sĩ được ghi nhật ký.
+   - Gửi kèm `id` của dòng (tùy chọn) để giữ `confidence` và `boundingBox`. Dòng chỉ chuyển `edited: true` khi nội dung thay đổi. Nội dung gửi lên thay toàn bộ nội dung cũ, bỏ trường tùy chọn là xóa giá trị đó. Dòng không gửi `id` là dòng nhập tay mới. `id` không thuộc đơn trả 409, `id` lặp trả 400. Kết quả đọc gốc trong CSDL không đổi.
+3. Xác nhận bằng `{ "version": <phiên bản hiện tại> }`. Trả 409 nếu có dòng thiếu tên hoặc số lượng. Dược sĩ nhận đơn trong tối đa 15 phút và đọc ảnh qua API đã xác thực. Lượt xem của dược sĩ được ghi nhật ký.
 4. Dược sĩ gửi `{ "version": <phiên bản hiện tại>, "status": "DA_DUYET", "items": [{ "lineId": "<uuid>", "medicineId": "<uuid>", "quantity": 1 }] }`. `TU_CHOI` và `KHUYEN_DI_KHAM` yêu cầu `reason`.
 5. Khi duyệt, mỗi dòng nhận thêm `dosePerTime`, `timesPerDay`, `days`, `usage` tùy chọn để sửa cho khớp ảnh đơn. Bỏ trường hoặc gửi null thì giữ giá trị cũ. Chuỗi trống xóa `dosePerTime` hoặc `usage`. Có thay đổi thì dòng mang `edited: true` và hệ thống ghi nhật ký `SUA_CACH_DUNG_DON_THUOC`, không ghi nội dung sửa. Dược sĩ đã duyệt gửi duyệt lại nhận 409.
 
@@ -120,4 +125,4 @@ Trạng thái trong tủ thuốc gồm `DANG_DUNG`, `DU_TRU` và `DA_HET`. Danh 
 
 ## Phạm vi triển khai
 
-CSDL dùng migration V1–V11. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế.
+CSDL dùng migration V1–V11. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế. Backend đã có API đọc ảnh đơn, còn mô hình đọc chưa có trong `ai/`, nên hiện `/read` trả `KHONG_DOC_DUOC`.

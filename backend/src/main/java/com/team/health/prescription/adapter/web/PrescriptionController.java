@@ -3,6 +3,7 @@ package com.team.health.prescription.adapter.web;
 import static com.team.health.shared.BusinessException.badRequest;
 
 import com.team.health.identity.application.Identity;
+import com.team.health.prescription.application.PrescriptionReadingService;
 import com.team.health.prescription.application.PrescriptionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -26,10 +27,12 @@ class PrescriptionController {
   private static final String AUTHORIZATION = "Authorization";
   private final Identity identity;
   private final PrescriptionService service;
+  private final PrescriptionReadingService reading;
 
-  PrescriptionController(Identity identity, PrescriptionService service) {
+  PrescriptionController(Identity identity, PrescriptionService service, PrescriptionReadingService reading) {
     this.identity = identity;
     this.service = service;
+    this.reading = reading;
   }
 
   @PostMapping(path = "/me/prescriptions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -66,6 +69,12 @@ class PrescriptionController {
   void edit(@RequestHeader(value = AUTHORIZATION, required = false) String auth, @PathVariable UUID id,
             @Valid @RequestBody PrescriptionService.Draft input) {
     service.edit(id, user(auth), input);
+  }
+
+  @PostMapping("/me/prescriptions/{id}/read")
+  PrescriptionReadingService.Result read(@RequestHeader(value = AUTHORIZATION, required = false) String auth,
+                                         @PathVariable UUID id, @Valid @RequestBody Version input) {
+    return reading.read(id, user(auth), input.version());
   }
 
   @PostMapping("/me/prescriptions/{id}/confirm")

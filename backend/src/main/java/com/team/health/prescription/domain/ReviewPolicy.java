@@ -19,9 +19,13 @@ public final class ReviewPolicy {
   }
 
   public static void requireValidDate(LocalDate prescribed) {
-    if (prescribed != null && prescribed.isAfter(LocalDate.now(BUSINESS_ZONE))) {
+    if (isFuture(prescribed)) {
       throw badRequest("Ngày kê không được nằm trong tương lai.");
     }
+  }
+
+  static boolean isFuture(LocalDate prescribed) {
+    return prescribed != null && prescribed.isAfter(LocalDate.now(BUSINESS_ZONE));
   }
 
   public static void requireState(String current, String expected) {

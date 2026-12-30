@@ -5,6 +5,7 @@ import static com.team.health.shared.BusinessException.*;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import com.team.health.prescription.domain.DosageInstruction;
+import com.team.health.prescription.domain.LineContent;
 import com.team.health.prescription.domain.ReviewPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -89,17 +90,50 @@ public class PrescriptionService {
       throw conflict("Phiếu tư vấn chỉ được xác nhận. Dược sĩ chịu trách nhiệm về nội dung phiếu.");
     }
     ReviewPolicy.requireValidDate(draft.prescribedDate());
+    var lines = mergeDraft(repository.listLines(header), draft.items());
     repository.clearDraftLines(id);
     int index = 0;
-    for (var item : draft.items()) {
-      repository.insertDraftLine(id, ++index, item);
+    for (var line : lines) {
+      repository.insertDraftLine(id, ++index, line);
     }
     repository.updateDraftDate(id, draft);
   }
 
+  /** Dòng gửi kèm mã giữ độ tin cậy và khung chữ của AI, để dược sĩ vẫn thấy dòng nghi ngờ. */
+  private static List<MergedLine> mergeDraft(List<Line> saved, List<DraftLine> items) {
+    var current = saved.stream().collect(Collectors.toMap(Line::id, Function.identity()));
+    var used = new HashSet<UUID>();
+    return items.stream().map(item -> {
+      var content = new LineContent(item.name(), item.quantity(),
+          new DosageInstruction(item.dosePerTime(), item.timesPerDay(), item.days(), item.usage()));
+      if (item.id() == null) {
+        return new MergedLine(UUID.randomUUID(), content, null, null, true);
+      }
+      if (!used.add(item.id())) {
+        throw badRequest("Mã dòng thuốc bị lặp.");
+      }
+      var line = current.get(item.id());
+      if (line == null) {
+        throw conflict("Dòng thuốc không thuộc đơn này.");
+      }
+      return new MergedLine(line.id(), content, line.confidence(), line.boundingBox(),
+          line.edited() || !content.equals(content(line)));
+    }).toList();
+  }
+
+  private static LineContent content(Line line) {
+    return new LineContent(line.name(), line.requestedQuantity(), instruction(line));
+  }
+
+  private static DosageInstruction instruction(Line line) {
+    return new DosageInstruction(line.dosePerTime(), line.timesPerDay(), line.days(), line.usage());
+  }
+
   @Transactional
   public void confirm(UUID id, UUID owner, int version) {
-    requireState(loadOwned(id, owner, true), version, "CHO_XAC_NHAN");
+    var header = loadOwned(id, owner, true);
+    requireState(header, version, "CHO_XAC_NHAN");
+    repository.listLines(header).forEach(line -> content(line).requireComplete());
     int count = repository.confirmLines(id);
     if (count == 0) {
       throw conflict("Cần nhập và xác nhận ít nhất một dòng thuốc.");
@@ -193,7 +227,7 @@ public class PrescriptionService {
   }
 
   private boolean correctInstruction(Line line, ReviewLine item) {
-    var before = new DosageInstruction(line.dosePerTime(), line.timesPerDay(), line.days(), line.usage());
+    var before = instruction(line);
     var after = before.correctedWith(item.dosePerTime(), item.timesPerDay(), item.days(), item.usage());
     if (after.equals(before)) {
       return false;
@@ -254,7 +288,8 @@ public class PrescriptionService {
                @NotEmpty @Size(max = 50) List<@Valid @NotNull DraftLine> items) {}
   public record DraftLine(@NotBlank @Size(max = 255) String name, @NotNull @Positive Integer quantity,
                    @Size(max = 500) String usage, @Size(max = 60) String dosePerTime,
-                   @Min(1) @Max(24) Integer timesPerDay, @Min(1) @Max(365) Integer days) {}
+                   @Min(1) @Max(24) Integer timesPerDay, @Min(1) @Max(365) Integer days, UUID id) {}
+  public record MergedLine(UUID id, LineContent content, BigDecimal confidence, String boundingBox, boolean edited) {}
   public record ReviewLine(@NotNull UUID lineId, UUID medicineId, @NotNull @PositiveOrZero Integer quantity,
                     @Size(max = 60) String dosePerTime, @Min(1) @Max(24) Integer timesPerDay,
                     @Min(1) @Max(365) Integer days, @Size(max = 500) String usage) {}

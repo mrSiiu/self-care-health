@@ -17,7 +17,13 @@ public interface PrescriptionRepository {
 
   void clearDraftLines(UUID id);
 
-  void insertDraftLine(UUID id, int index, DraftLine item);
+  void insertDraftLine(UUID id, int index, MergedLine line);
+
+  boolean hasReading(UUID id);
+
+  void insertReadLine(UUID id, int index, PrescriptionReader.ReadLine line);
+
+  void saveReading(UUID id, PrescriptionReader.Reading reading);
 
   void updateDraftDate(UUID id, Draft draft);
 

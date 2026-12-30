@@ -30,12 +30,13 @@ Chat gọi ca sử dụng tư vấn để tạo yêu cầu. Tư vấn gọi ca s
 
 Kiểm thử tích hợp mặc định dùng PostgreSQL 16 qua Testcontainers. Khi chạy PostgreSQL cục bộ, đặt `TEST_POSTGRES_URL`, `TEST_POSTGRES_USER` và `TEST_POSTGRES_PASSWORD` trỏ tới cơ sở dữ liệu dành riêng cho kiểm thử. Kiểm thử tạo dữ liệu giả và chạy migration trên CSDL đó.
 
-Chạy Spring Boot ngoài Docker bằng `./mvnw spring-boot:run`. Xem [hướng dẫn infra](../infra/README.md) để cấu hình PostgreSQL, MinIO và FastAPI. Ảnh đơn dùng `PRESCRIPTION_STORAGE_URL`, `PRESCRIPTION_STORAGE_USER`, `PRESCRIPTION_STORAGE_PASSWORD` và `PRESCRIPTION_STORAGE_BUCKET`. Trợ lý dùng `INTAKE_URL`.
+Chạy Spring Boot ngoài Docker bằng `./mvnw spring-boot:run`. Xem [hướng dẫn infra](../infra/README.md) để cấu hình PostgreSQL, MinIO và FastAPI. Ảnh đơn dùng `PRESCRIPTION_STORAGE_URL`, `PRESCRIPTION_STORAGE_USER`, `PRESCRIPTION_STORAGE_PASSWORD` và `PRESCRIPTION_STORAGE_BUCKET`. Trợ lý và phần đọc ảnh đơn dùng `INTAKE_URL`. Thời gian chờ đọc ảnh mặc định 30 giây, đổi bằng `PRESCRIPTION_READER_TIMEOUT` (ví dụ `45s`).
 
 ## Quan sát backend
 
 - Phản hồi API có `X-Request-Id` do server tạo để đối chiếu với ngữ cảnh log của request. Phản hồi riêng tư có `Cache-Control: no-store`.
 - Các endpoint quản trị qua HTTP chỉ công bố `/api/v1/health`. Khi cần xem metrics tại máy chạy JVM, bật `BACKEND_JMX_METRICS_ENABLED=true` và dùng JMX cục bộ. Cấu hình này không bật JMX từ xa.
 - Dùng `http.server.requests` để xem lưu lượng, độ trễ theo mẫu route và trạng thái HTTP. Lọc `POST /api/v1/me/orders` với mã `409` để theo dõi xung đột checkout.
+- Dùng `pharmacy.prescription.read.fallback` để đếm lượt đọc ảnh đơn không thành công, tách theo lỗi gọi và phản hồi không hợp lệ.
 - Dùng `pharmacy.intake.fallback` để đếm lượt hỏi đáp chuyển sang phương án dự phòng do lỗi gọi hoặc phản hồi không hợp lệ. `pharmacy.outbox.projection.lag` ghi thời gian từ lúc tạo sự kiện đến khi xử lý thành công. `pharmacy.outbox.projection.errors` đếm lượt worker lỗi.
 - Kiểm tra p95 bằng kịch bản tải hoặc bằng hệ thống thu thập histogram đã cấu hình. Đo mức sẵn sàng và diễn tập khôi phục trong môi trường dành riêng cho kiểm thử vận hành.

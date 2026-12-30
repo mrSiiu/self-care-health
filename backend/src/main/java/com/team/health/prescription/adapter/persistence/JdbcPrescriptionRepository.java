@@ -1,8 +1,12 @@
 package com.team.health.prescription.adapter.persistence;
 
+import com.team.health.prescription.application.PrescriptionReader.*;
 import com.team.health.prescription.application.PrescriptionRepository;
 import com.team.health.prescription.application.PrescriptionService.*;
 import com.team.health.prescription.domain.DosageInstruction;
+import com.team.health.prescription.domain.LineContent;
+import com.team.health.prescription.domain.ReadingPolicy;
+import java.math.BigDecimal;
 import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
@@ -47,16 +51,45 @@ class JdbcPrescriptionRepository implements PrescriptionRepository {
   }
 
   @Override
-  public void insertDraftLine(UUID id, int index, DraftLine item) {
-    var instruction = new DosageInstruction(item.dosePerTime(), item.timesPerDay(), item.days(), item.usage());
+  public void insertDraftLine(UUID id, int index, MergedLine line) {
+    insertLine(line.id(), id, index, line.content(), line.confidence(), line.boundingBox(), line.edited());
+  }
+
+  @Override
+  public boolean hasReading(UUID id) {
+    return db.sql("SELECT ket_qua_ai IS NOT NULL FROM don_thuoc WHERE id = :id")
+      .param("id", id).query(Boolean.class).single();
+  }
+
+  @Override
+  public void insertReadLine(UUID id, int index, ReadLine line) {
+    var instruction = new DosageInstruction(line.dosePerTime(), line.timesPerDay(), line.days(), line.usage());
+    insertLine(UUID.randomUUID(), id, index, new LineContent(line.name(), line.quantity(), instruction),
+        line.confidence(), line.boundingBox(), false);
+  }
+
+  private void insertLine(UUID line, UUID prescription, int index, LineContent content, BigDecimal confidence,
+                          String boundingBox, boolean edited) {
+    var instruction = content.instruction();
     db.sql("""
-      INSERT INTO dong_don_thuoc(don_thuoc_id, thu_tu, ten_ai_doc, so_luong_ke, cach_dung_goc,
-                                 lieu_moi_lan, so_lan_ngay, so_ngay, da_sua)
-      VALUES (:id, :index, :name, :quantity, :usage, :dose, :times, :days, true)
-      """).param("id", id).param("index", index).param("name", item.name().strip())
-      .param("quantity", item.quantity()).param("usage", item.usage())
+      INSERT INTO dong_don_thuoc(id, don_thuoc_id, thu_tu, ten_ai_doc, so_luong_ke, cach_dung_goc,
+                                 lieu_moi_lan, so_lan_ngay, so_ngay, tin_cay, khung_chu, da_sua)
+      VALUES (:line, :id, :index, :name, :quantity, :usage, :dose, :times, :days, :confidence, :box::jsonb, :edited)
+      """).param("line", line).param("id", prescription).param("index", index).param("name", content.name())
+      .param("quantity", content.quantity(), Types.INTEGER).param("usage", instruction.usage())
       .param("dose", instruction.dosePerTime()).param("times", instruction.timesPerDay(), Types.SMALLINT)
-      .param("days", instruction.days(), Types.SMALLINT).update();
+      .param("days", instruction.days(), Types.SMALLINT).param("confidence", confidence, Types.NUMERIC)
+      .param("box", boundingBox, Types.VARCHAR).param("edited", edited).update();
+  }
+
+  @Override
+  public void saveReading(UUID id, Reading reading) {
+    db.sql("""
+      UPDATE don_thuoc SET ket_qua_ai = :raw::jsonb, ai_doc_luc = now(), phien_ban_mo_hinh = :model,
+          ngay_ke = :date, version = version + 1
+      WHERE id = :id
+      """).param("raw", reading.rawJson()).param("model", reading.modelVersion())
+      .param("date", ReadingPolicy.plausibleDate(reading.prescribedDate()), Types.DATE).param("id", id).update();
   }
 
   @Override

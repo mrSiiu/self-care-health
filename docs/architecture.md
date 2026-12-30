@@ -64,6 +64,7 @@ Phiên ghi trạng thái `OPEN`, `HANDOFF_REQUESTED` hoặc `CLOSED`. Kết qu�
 | POST | /api/v1/chat/sessions/{id}/messages | Nhận lượt hỏi và trả phản hồi đã kiểm tra |
 | POST | /api/v1/chat/sessions/{id}/handoff | Chuyển tóm tắt có đồng ý |
 | POST | /internal/v1/intake/turn | Backend gửi dữ kiện đã lọc sang AI |
+| POST | /internal/v1/prescriptions/read | Backend gửi ảnh đơn (multipart, trường `file`), AI chép lại các dòng thuốc. 422 khi ảnh hỏng, 503 khi thiếu mô hình. Chưa triển khai ở `ai/` |
 
 Chốt schema OpenAPI cùng tính năng đầu tiên sử dụng từng API. Hợp đồng AI nên dùng lựa chọn có kiểu rõ ràng như mã câu hỏi và mã hướng dẫn. Không nhận quyết định bán thuốc từ mô hình.
 
