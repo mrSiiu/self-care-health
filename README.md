@@ -37,6 +37,25 @@ docker compose --env-file .env -f infra/compose.yml ps
 
 Dừng bằng `docker compose --env-file .env -f infra/compose.yml down`, dữ liệu vẫn còn. **Không thêm `-v`**, vì tùy chọn đó xóa toàn bộ CSDL và ảnh.
 
+### Nạp dữ liệu demo
+
+Khi hệ thống đã chạy, từ gốc repo gọi trong PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\infra\seed-demo.ps1
+```
+
+Script nạp danh mục thuốc, ba chi nhánh và tạo bốn tài khoản mẫu:
+
+| Email | Vai trò | Biến mật khẩu trong `.env` |
+|---|---|---|
+| `khachhang@demo.example` | Khách hàng | `DEMO_CUSTOMER_PASSWORD` |
+| `duocsi@demo.example` | Dược sĩ | `DEMO_PHARMACIST_PASSWORD` |
+| `bacsi@demo.example` | Bác sĩ | `DEMO_DOCTOR_PASSWORD` |
+| `quantri@demo.example` | Quản trị | `DEMO_ADMIN_PASSWORD` |
+
+Mật khẩu để trống thì script hỏi khi chạy. Chạy lại không tạo trùng. Chi tiết ở [`infra/README.md`](infra/README.md#nạp-dữ-liệu-demo).
+
 ### Mở thêm cổng khi phát triển
 
 ```bash

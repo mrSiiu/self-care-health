@@ -19,9 +19,15 @@ Thư mục `data/dav/` chứa quy trình nạp dữ liệu công khai chính th�
 
 ### Nạp vào PostgreSQL (Docker Compose)
 
+Để nạp cả danh mục, chi nhánh và bốn tài khoản demo, dùng [`infra/seed-demo.ps1`](../infra/README.md#nạp-dữ-liệu-demo).
+
+Chỉ nạp danh mục và chi nhánh, chạy được trong cả PowerShell và bash:
+
 ```bash
-docker compose --env-file .env -f infra/compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U tram_thuoc -d tram_thuoc < data/dav/import-dav.sql
-docker compose --env-file .env -f infra/compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U tram_thuoc -d tram_thuoc < data/dav/seed-dev-branches.sql
+docker compose --env-file .env -f infra/compose.yml cp data/dav/import-dav.sql postgres:/tmp/import-dav.sql
+docker compose --env-file .env -f infra/compose.yml exec -T -e PGCLIENTENCODING=UTF8 postgres psql -v ON_ERROR_STOP=1 -U tram_thuoc -d tram_thuoc -f /tmp/import-dav.sql
+docker compose --env-file .env -f infra/compose.yml cp data/dav/seed-dev-branches.sql postgres:/tmp/seed-dev-branches.sql
+docker compose --env-file .env -f infra/compose.yml exec -T -e PGCLIENTENCODING=UTF8 postgres psql -v ON_ERROR_STOP=1 -U tram_thuoc -d tram_thuoc -f /tmp/seed-dev-branches.sql
 ```
 
 ### Cập nhật lại snapshot hoặc sinh lại SQL
