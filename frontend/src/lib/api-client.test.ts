@@ -13,10 +13,13 @@ import {
   apiIssueBranchInvoice,
   apiListDoctorPatients,
   apiListMedicines,
+  apiLogin,
   apiLookupBranchCustomer,
+  apiReadMyPrescription,
   apiRecordBranchReceipt,
   apiSafetyCheckPharmacistPrescription,
   apiSendPharmacistConsultationMessage,
+  apiSuggestMedicines,
   apiTransitionBranchTransfer,
   apiUploadPrescription,
 } from "./api-client";
@@ -29,6 +32,42 @@ afterEach(() => {
 });
 
 describe("api-client", () => {
+  it("gọi API đọc đơn với phiên bản hiện tại, không đưa token vào URL", async () => {
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ result: "KHONG_DOC_DUOC", prescription: { id: "rx-1", items: [] } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = mockFetch;
+
+    const reading = await apiReadMyPrescription("tok-abc", "rx-1", 0);
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v1/me/prescriptions/rx-1/read");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ version: 0 }));
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok-abc");
+    expect(reading.result).toBe("KHONG_DOC_DUOC");
+  });
+
+  it("gửi tên thuốc cần gợi ý trong body, không đưa vào URL", async () => {
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify([{ name: "Thuốc giả A 5mg", items: [] }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = mockFetch;
+
+    await apiSuggestMedicines("tok-ds", ["Thuốc giả A 5mg"]);
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v1/pharmacist/medicine-suggestions");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ names: ["Thuốc giả A 5mg"] }));
+  });
+
   it("gửi Authorization Bearer và Idempotency-Key khi đặt đơn", async () => {
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(
@@ -63,6 +102,15 @@ describe("api-client", () => {
     expect(headers.get("Authorization")).toBe("Bearer tok-abc");
     expect(headers.get("Idempotency-Key")).toBe("idem-123");
     expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("báo mất kết nối bằng tiếng Việt khi web không nối được tới máy chủ", async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(new Response("Internal Server Error", { status: 500 }));
+    await expect(apiLogin({ email: "a@example.test", password: "12345678" })).rejects.toThrow(
+      "Chưa kết nối được máy chủ. Thử lại sau.",
+    );
   });
 
   it("đọc ProblemDetail.detail khi backend trả 409 hoặc 401", async () => {

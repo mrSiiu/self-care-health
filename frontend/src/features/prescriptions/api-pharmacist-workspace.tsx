@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { images } from "@/assets/images";
 import { ApiPrescriptionImage } from "@/components/media/api-prescription-image";
 import { SafeImage } from "@/components/media/safe-image";
@@ -34,6 +34,14 @@ import {
   BranchLookupPanel,
   BranchTransferPanel,
 } from "@/features/prescriptions/api-pharmacist-branch-ops";
+import {
+  dosageChanges,
+  needsMedicine,
+  reviewDosage,
+  reviewErrors,
+  unmatchedMessage,
+  type DosageFields,
+} from "@/features/prescriptions/prescription-lines";
 import { ApiPharmacistShiftOverview } from "@/features/prescriptions/pharmacist-shift-overview";
 import { PrescriptionImageCanvas } from "@/features/prescriptions/prescription-image-canvas";
 import {
@@ -50,15 +58,19 @@ import {
   apiListPharmacistQueue,
   apiSafetyCheckPharmacistPrescription,
   apiSendPharmacistConsultationMessage,
+  apiSuggestMedicines,
   type ApiBranch,
   type ApiConsultation,
   type ApiConsultationView,
   type ApiMedicine,
+  type ApiMedicineSuggestion,
   type ApiPharmacistQueueEntry,
+  type ApiPrescriptionLine,
   type ApiPrescriptionView,
   type ApiSafetyFlag,
   type BackendDecisionStatus,
 } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { cx, dmy, money } from "@/lib/utils";
 import { useStore } from "@/store";
 
@@ -72,13 +84,30 @@ type WorkspaceTab =
   | "transfers"
   | "assisted";
 
-interface ReviewLineState {
+interface ReviewLineState extends DosageFields {
   lineId: string;
   medicineId: string;
   medicineLabel: string;
+  /** Thuốc chọn từ gợi ý cùng hoạt chất, không đúng tên trên đơn. */
+  substitute: boolean;
   unitPrice: number | null;
   quantity: string;
 }
+
+const initialReview = (line: ApiPrescriptionLine): ReviewLineState => ({
+  lineId: line.id,
+  medicineId: line.medicineId ?? "",
+  medicineLabel: line.medicineId ? (line.name ?? "") : "",
+  substitute: false,
+  unitPrice: null,
+  quantity: String(line.requestedQuantity ?? 0),
+  ...reviewDosage(line),
+});
+
+const SUBSTITUTE_NOTE = "Thuốc thay thế, cần khách đồng ý";
+
+/** Gợi ý theo mã dòng. "failed" khi không gọi được API, để không nhầm với "không có gợi ý". */
+type Suggestions = Record<string, ApiMedicineSuggestion[]> | "loading" | "failed";
 
 interface OtcLineState {
   medicineId: string;
@@ -134,7 +163,10 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
 
   const [reason, setReason] = useState("");
   const [medSearch, setMedSearch] = useState("");
+  const [suggestions, setSuggestions] = useState<Suggestions>({});
   const [medResults, setMedResults] = useState<ApiMedicine[]>([]);
+  const [medAnswer, setMedAnswer] = useState<{ query: string; failed: boolean } | null>(null);
+  const medSearchRef = useRef<HTMLInputElement>(null);
   const [medActiveIdx, setMedActiveIdx] = useState(-1);
   const [activeLineId, setActiveLineId] = useState<string | null>(null);
 
@@ -236,18 +268,27 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
   // Debounced OmniDrugSearchInput lookup
   useEffect(() => {
     if (!medSearch.trim() || !activeLineId) return;
+    const query = medSearch.trim();
+    let active = true;
     const t = window.setTimeout(() => {
-      apiListMedicines({ q: medSearch.trim() })
+      apiListMedicines({ q: query })
         .then((page) => {
+          if (!active) return;
           setMedResults(page.items);
           setMedActiveIdx(page.items.length ? 0 : -1);
+          setMedAnswer({ query, failed: false });
         })
         .catch(() => {
+          if (!active) return;
           setMedResults([]);
           setMedActiveIdx(-1);
+          setMedAnswer({ query, failed: true });
         });
     }, 200);
-    return () => window.clearTimeout(t);
+    return () => {
+      active = false;
+      window.clearTimeout(t);
+    };
   }, [medSearch, activeLineId]);
 
   // Debounced OTC medicine lookup for consultation prescription draft
@@ -299,6 +340,21 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
     [token],
   );
 
+  const loadSuggestions = useCallback(
+    async (view: ApiPrescriptionView) => {
+      const lines = view.items.filter((l) => !l.medicineId && l.name?.trim());
+      if (!lines.length) return setSuggestions({});
+      setSuggestions("loading");
+      try {
+        const found = await apiSuggestMedicines(token, lines.map((l) => l.name ?? ""));
+        setSuggestions(Object.fromEntries(lines.map((l, i) => [l.id, found[i]?.items ?? []])));
+      } catch {
+        setSuggestions("failed");
+      }
+    },
+    [token],
+  );
+
   const claimRx = useCallback(
     async (id: string) => {
       setBusy(true);
@@ -316,43 +372,60 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
         setSafetyChecked(false);
         const init: Record<string, ReviewLineState> = {};
         for (const l of view.items) {
-          init[l.id] = {
-            lineId: l.id,
-            medicineId: l.medicineId ?? "",
-            medicineLabel: l.medicineId ? l.name : "",
-            unitPrice: null,
-            quantity: String(l.requestedQuantity ?? 0),
-          };
+          init[l.id] = initialReview(l);
         }
         setReviewLines(init);
         setActiveLineId(view.items[0]?.id ?? null);
+        setMedSearch("");
         setMedResults([]);
         setMedActiveIdx(-1);
         setNotice("Đã nhận duyệt đơn (quyền giữ duyệt 15 phút).");
         void runSafetyCheck(view, init);
+        void loadSuggestions(view);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Không nhận được đơn.");
       } finally {
         setBusy(false);
       }
     },
-    [runSafetyCheck, token],
+    [loadSuggestions, runSafetyCheck, token],
   );
 
   const decide = useCallback(
     async (status: BackendDecisionStatus) => {
       if (!claimed) return;
+      const wrong =
+        status === "DA_DUYET"
+          ? claimed.items.findIndex(
+              (l) => Object.keys(reviewErrors(l, reviewLines[l.id] ?? initialReview(l))).length > 0,
+            )
+          : -1;
+      if (wrong >= 0) {
+        setNotice("");
+        return setError(`Dòng ${wrong + 1}: số lần mỗi ngày phải từ 1 đến 24, số ngày phải từ 1 đến 365.`);
+      }
+      if (status === "DA_DUYET") {
+        const missing = claimed.items.filter((l) => needsMedicine(reviewLines[l.id] ?? initialReview(l)));
+        if (missing.length) {
+          setNotice("");
+          return setError(unmatchedMessage(missing.map((l) => l.name ?? "Dòng không có tên")));
+        }
+      }
       setBusy(true);
       setError("");
       setConflictId(null);
       setNotice("");
       try {
         if (status === "DA_DUYET") {
-          const items = Object.values(reviewLines).map((l) => ({
-            lineId: l.lineId,
-            medicineId: l.medicineId || null,
-            quantity: Number(l.quantity),
-          }));
+          const items = claimed.items.map((line) => {
+            const l = reviewLines[line.id] ?? initialReview(line);
+            return {
+              lineId: l.lineId,
+              medicineId: l.medicineId || null,
+              quantity: Number(l.quantity),
+              ...dosageChanges(line, l),
+            };
+          });
           await apiDecidePharmacistPrescription(token, claimed.id, {
             version: claimed.version,
             status,
@@ -496,18 +569,21 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
     }
   }
 
-  function applyDrugSelection(m: ApiMedicine) {
-    if (!activeLineId || !claimed) return;
+  function applyDrugSelection(m: ApiMedicine, lineId = activeLineId, substitute = false) {
+    if (!lineId || !claimed) return;
     const nextLines: Record<string, ReviewLineState> = {
       ...reviewLines,
-      [activeLineId]: {
-        ...reviewLines[activeLineId],
+      [lineId]: {
+        ...reviewLines[lineId],
+        substitute,
         medicineId: m.id,
         medicineLabel: `${m.name}${m.packageSize ? ` · ${m.packageSize}` : ""}`,
-        unitPrice: Number(m.price),
+        unitPrice: m.price,
       },
     };
     setReviewLines(nextLines);
+    setError("");
+    setMedSearch("");
     setMedResults([]);
     setMedActiveIdx(-1);
     void runSafetyCheck(claimed, nextLines);
@@ -1022,7 +1098,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                       </div>
 
                       {claimed.hasImage ? (
-                        <PrescriptionImageCanvas caption="Ảnh đơn gốc qua API xác thực · Thao tác chỉ ảnh hưởng bản xem.">
+                        <PrescriptionImageCanvas caption="Ảnh đơn gốc · Thao tác chỉ ảnh hưởng bản xem.">
                           <ApiPrescriptionImage
                             token={token}
                             prescriptionId={claimed.id}
@@ -1064,6 +1140,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                           <div className="rounded-field border border-staff-border bg-staff-canvas/60 p-3">
                             <Field label="Tìm nhanh thuốc để gán cho dòng đang chọn (↑ / ↓ / Enter / Esc)">
                               <input
+                                ref={medSearchRef}
                                 className="field min-h-9 py-1.5 text-sm"
                                 placeholder="Gõ tên biệt dược hoặc hoạt chất..."
                                 value={medSearch}
@@ -1071,7 +1148,19 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                                 onKeyDown={onOmniKeyDown}
                               />
                             </Field>
-                            {medResults.length > 0 && (
+                            {medSearch.trim() && medAnswer?.query === medSearch.trim() && medResults.length === 0 && (
+                              <p role="status" className="mt-2 text-sm font-semibold text-pe-danger">
+                                {medAnswer.failed
+                                  ? "Chưa tra được danh mục. Hãy thử lại."
+                                  : "Không có trong danh mục"}
+                                {!medAnswer.failed && (
+                                  <span className="block text-xs font-normal text-pe-muted">
+                                    Có thể danh mục viết khác. Hãy thử gõ vài chữ đầu của tên.
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                            {medSearch.trim() && medResults.length > 0 && (
                               <div className="mt-2 max-h-48 overflow-y-auto rounded-field border border-staff-border bg-white">
                                 <table className="w-full border-collapse text-left text-xs">
                                   <thead className="sticky top-0 bg-staff-canvas text-pe-muted">
@@ -1098,7 +1187,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                                           <RxBadge rx={m.prescription} />
                                         </td>
                                         <td className="px-2.5 py-2 text-right font-semibold text-pe-ink tabular-nums">
-                                          {money(Number(m.price))}
+                                          {money(m.price)}
                                         </td>
                                       </tr>
                                     ))}
@@ -1122,38 +1211,95 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                             </thead>
                             <tbody className="divide-y divide-staff-border">
                               {claimed.items.map((line) => {
-                                const state = reviewLines[line.id] ?? {
-                                  lineId: line.id,
-                                  medicineId: line.medicineId ?? "",
-                                  medicineLabel: "",
-                                  unitPrice: null,
-                                  quantity: String(line.requestedQuantity ?? 0),
-                                };
+                                const state = reviewLines[line.id] ?? initialReview(line);
+                                const setDosage = (patch: Partial<DosageFields>) =>
+                                  setReviewLines((prev) => ({
+                                    ...prev,
+                                    [line.id]: { ...(prev[line.id] ?? state), ...patch },
+                                  }));
                                 const isSelected = activeLineId === line.id;
                                 const qtyNum = Number(state.quantity);
                                 const subtotal =
                                   state.unitPrice !== null && Number.isFinite(qtyNum) && qtyNum > 0
                                     ? state.unitPrice * qtyNum
                                     : null;
+                                const unmatched = needsMedicine(state);
+                                const found = typeof suggestions === "string" ? [] : (suggestions[line.id] ?? []);
                                 return (
+                                  <Fragment key={line.id}>
                                   <tr
-                                    key={line.id}
-                                    className={cx("h-10 align-top", isSelected && "bg-pe-teal-soft/35")}
+                                    className={cx(
+                                      "h-10 align-top",
+                                      unmatched ? "bg-pe-danger/10" : isSelected && "bg-pe-teal-soft/35",
+                                    )}
                                   >
-                                    <td className="px-2.5 py-1.5">
+                                    <td className={cx("px-2.5 py-1.5", line.needsReview && "bg-pe-callout-bg")}>
                                       <p className="font-semibold text-pe-ink">{line.name}</p>
-                                      <p className="text-xs text-pe-muted">{line.usage || "—"}</p>
+                                      <div className="mt-1 space-y-1 text-xs text-pe-muted">
+                                        <input
+                                          type="text"
+                                          maxLength={60}
+                                          aria-label={`Liều mỗi lần của ${line.name}`}
+                                          placeholder="Liều mỗi lần"
+                                          className="field min-h-8 px-2 py-1 text-sm"
+                                          value={state.dosePerTime}
+                                          onChange={(e) => setDosage({ dosePerTime: e.target.value })}
+                                        />
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <span className="whitespace-nowrap">
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={24}
+                                              aria-label={`Số lần mỗi ngày của ${line.name}`}
+                                              className="field min-h-8 w-11 px-1.5 py-1 text-sm tabular-nums"
+                                              value={state.timesPerDay}
+                                              onChange={(e) => setDosage({ timesPerDay: e.target.value })}
+                                            />
+                                            {" "}lần/ngày
+                                          </span>
+                                          <span className="whitespace-nowrap">
+                                            <input
+                                              type="number"
+                                              min={1}
+                                              max={365}
+                                              aria-label={`Số ngày dùng của ${line.name}`}
+                                              className="field min-h-8 w-11 px-1.5 py-1 text-sm tabular-nums"
+                                              value={state.days}
+                                              onChange={(e) => setDosage({ days: e.target.value })}
+                                            />
+                                            {" "}ngày
+                                          </span>
+                                        </div>
+                                        <input
+                                          type="text"
+                                          maxLength={500}
+                                          aria-label={`Cách dùng của ${line.name}`}
+                                          placeholder="Cách dùng"
+                                          className="field min-h-8 px-2 py-1 text-sm"
+                                          value={state.usage}
+                                          onChange={(e) => setDosage({ usage: e.target.value })}
+                                        />
+                                      </div>
                                     </td>
                                     <td className="px-2.5 py-1.5">
-                                      <p className="text-xs font-medium text-pe-ink">
+                                      <p className={cx("text-xs font-medium", unmatched ? "font-bold text-pe-danger" : "text-pe-ink")}>
                                         {state.medicineLabel ||
-                                          (state.medicineId ? state.medicineId.slice(0, 8) : "Chưa khớp")}
+                                          (state.medicineId
+                                            ? state.medicineId.slice(0, 8)
+                                            : unmatched
+                                              ? "Chưa khớp"
+                                              : "Không duyệt dòng này")}
                                       </p>
+                                      {state.substitute && (
+                                        <p className="text-xs font-semibold text-pe-amber">{SUBSTITUTE_NOTE}</p>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => {
                                           setActiveLineId(line.id);
-                                          setMedSearch(line.name);
+                                          setMedSearch("");
+                                          medSearchRef.current?.focus();
                                         }}
                                         className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-pe-teal hover:underline"
                                       >
@@ -1183,6 +1329,82 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                                       {subtotal !== null ? money(subtotal) : "—"}
                                     </td>
                                   </tr>
+                                  {unmatched && (
+                                    <tr className="border-t-0! bg-pe-danger/10">
+                                      <td colSpan={5} className="px-2.5 pt-0 pb-2.5">
+                                        {suggestions === "loading" && (
+                                          <p className="text-xs text-pe-muted">Đang tìm thuốc gợi ý...</p>
+                                        )}
+                                        {suggestions === "failed" && (
+                                          <p className="text-xs text-pe-muted">
+                                            Chưa lấy được gợi ý. Hãy dùng ô tìm thuốc ở trên.{" "}
+                                            <button
+                                              type="button"
+                                              className="font-semibold text-pe-teal hover:underline"
+                                              onClick={() => void loadSuggestions(claimed)}
+                                            >
+                                              Thử lại
+                                            </button>
+                                          </p>
+                                        )}
+                                        {typeof suggestions !== "string" && found.length === 0 && (
+                                          <p className="text-xs text-pe-muted">
+                                            Không có gợi ý cùng hoạt chất và hàm lượng trong danh mục.
+                                          </p>
+                                        )}
+                                        {found.length > 0 && (
+                                          <ul aria-label={`Thuốc gợi ý cho ${line.name}`} className="space-y-1.5">
+                                            {found.map(({ medicine, ingredients, match }) => {
+                                              const exact = match === "DUNG_TEN_THUOC";
+                                              return (
+                                                <li
+                                                  key={medicine.id}
+                                                  className="flex items-start justify-between gap-2 rounded-field border border-staff-border bg-white px-2.5 py-2"
+                                                >
+                                                  <div className="min-w-0 text-xs text-pe-muted">
+                                                    <p className="text-[13px] font-semibold text-pe-ink">{medicine.name}</p>
+                                                    <p>
+                                                      {ingredients
+                                                        .map((i) => [i.name, i.strength].filter(Boolean).join(" "))
+                                                        .join(" + ")}
+                                                      {medicine.dosageForm && ` · ${medicine.dosageForm}`}
+                                                    </p>
+                                                    <p className={cx("font-semibold", exact ? "text-pe-success" : "text-pe-amber")}>
+                                                      {exact
+                                                        ? "Đúng tên thuốc"
+                                                        : `Cùng hoạt chất, cùng hàm lượng. ${SUBSTITUTE_NOTE}`}
+                                                    </p>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    disabled={busy}
+                                                    aria-label={`Chọn ${medicine.name} cho ${line.name}`}
+                                                    onClick={() => applyDrugSelection(medicine, line.id, !exact)}
+                                                    className="btn btn-primary min-h-8 shrink-0 px-3 py-1 text-xs"
+                                                  >
+                                                    Chọn
+                                                  </button>
+                                                </li>
+                                              );
+                                            })}
+                                          </ul>
+                                        )}
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          aria-label={`Không có ${line.name} tại nhà thuốc`}
+                                          onClick={() => {
+                                            setError("");
+                                            setReviewLines((prev) => ({ ...prev, [line.id]: { ...state, quantity: "0" } }));
+                                          }}
+                                          className="btn btn-outline mt-2 min-h-8 px-3 py-1 text-xs"
+                                        >
+                                          Không có tại nhà thuốc
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  </Fragment>
                                 );
                               })}
                             </tbody>
@@ -1309,7 +1531,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                                       : "teal"
                                 }
                               >
-                                {c.status}
+                                {statusLabel("consultation", c.status)}
                               </Badge>
                             </div>
                             <p className="mt-1 text-xs text-pe-muted tabular-nums">
@@ -1357,7 +1579,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                           Phiên tư vấn {claimedConsult.consultation.id.slice(0, 8)}
                         </h2>
                         <p className="text-xs text-pe-muted">
-                          Trạng thái: {claimedConsult.consultation.status}
+                          Trạng thái: {statusLabel("consultation", claimedConsult.consultation.status)}
                         </p>
                       </div>
                       {claimedConsult.consultation.status !== "DA_DONG" && (
@@ -1445,8 +1667,7 @@ export function ApiPharmacistWorkspace({ token }: { token: string }) {
                         <div className="space-y-3 border-t border-staff-border pt-4">
                           <h3 className="text-sm font-semibold text-pe-ink">Lập phiếu thuốc không kê đơn</h3>
                           <p className="text-xs text-pe-muted">
-                            Backend chỉ cho phép thêm thuốc không kê đơn (<code>prescription=false</code>) vào
-                            phiếu dược sĩ.
+                            Phiếu dược sĩ chỉ thêm được thuốc không kê đơn.
                           </p>
                           <Field label="Tìm thuốc không kê đơn">
                             <input

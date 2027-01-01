@@ -112,7 +112,7 @@ export function ApiPharmacistShiftOverview({
           <h2 className="text-base font-bold text-pe-ink">Tổng quan ca trực</h2>
           <p className="text-xs text-pe-muted">
             Chi nhánh: <strong className="text-pe-ink">{branchName || "Chưa chọn chi nhánh"}</strong>{" "}
-            · Dữ liệu trực tiếp từ máy chủ
+            · Dữ liệu cập nhật trực tiếp
           </p>
         </div>
 
@@ -176,7 +176,7 @@ export function ApiPharmacistShiftOverview({
             </span>
           </div>
           <p className="mt-2 text-lg font-bold text-pe-muted">Chưa có dữ liệu</p>
-          <p className="mt-1 text-xs text-pe-muted">Cần API hàng đợi soạn đơn theo chi nhánh</p>
+          <p className="mt-1 text-xs text-pe-muted">Chưa hỗ trợ xem đơn chờ soạn theo chi nhánh</p>
         </div>
 
         <div className="flex flex-col justify-between rounded-card border border-staff-border bg-staff-surface p-3.5">
@@ -187,7 +187,7 @@ export function ApiPharmacistShiftOverview({
             </span>
           </div>
           <p className="mt-2 text-lg font-bold text-pe-muted">Chưa có dữ liệu</p>
-          <p className="mt-1 text-xs text-pe-muted">Quản lý hạn lô hiện nằm tại /admin</p>
+          <p className="mt-1 text-xs text-pe-muted">Hạn dùng theo lô do quản trị viên quản lý</p>
         </div>
 
         <div className="flex flex-col justify-between rounded-card border border-staff-border bg-staff-surface p-3.5">
@@ -198,7 +198,7 @@ export function ApiPharmacistShiftOverview({
             </span>
           </div>
           <p className="mt-2 text-lg font-bold text-pe-muted">Chưa có dữ liệu</p>
-          <p className="mt-1 text-xs text-pe-muted">Cần API cảnh báo ngưỡng tồn kho</p>
+          <p className="mt-1 text-xs text-pe-muted">Chưa hỗ trợ cảnh báo tồn kho thấp</p>
         </div>
       </div>
 
@@ -251,7 +251,7 @@ export function ApiPharmacistShiftOverview({
 
           {taskTab === "packing" ? (
             <Empty title="Chưa có dữ liệu đơn chờ đóng gói">
-              <p>Hàng đợi soạn đơn theo chi nhánh chưa có API cho vai trò dược sĩ.</p>
+              <p>Dược sĩ chưa xem được danh sách đơn chờ soạn theo chi nhánh.</p>
             </Empty>
           ) : !topQueue.length ? (
             <Empty title="Không có đơn nào chờ duyệt">
@@ -310,7 +310,7 @@ export function ApiPharmacistShiftOverview({
               Nhiệt độ và độ ẩm (GPP)
             </h3>
             <p className="text-xs text-pe-muted">
-              Chưa có dữ liệu. Nhật ký nhiệt độ/độ ẩm cần API lưu trữ GPP riêng trước khi ghi nhận.
+              Chưa có dữ liệu. Chưa hỗ trợ ghi nhật ký nhiệt độ và độ ẩm.
             </p>
           </Card>
 
@@ -319,7 +319,7 @@ export function ApiPharmacistShiftOverview({
               <Info aria-hidden className="size-4 text-pe-teal" />
               Thông báo chuyên môn &amp; thu hồi thuốc
             </h3>
-            <p className="text-xs text-pe-muted">Chưa có thông báo mới từ máy chủ.</p>
+            <p className="text-xs text-pe-muted">Chưa có thông báo mới.</p>
           </Card>
 
           <Card className="border-staff-border p-3.5 shadow-none">

@@ -17,14 +17,24 @@ import {
   type BackendRxStatus,
 } from "@/lib/api-client";
 import { ScheduleForm } from "@/features/reminders/reminders";
+import { DraftDoseFields } from "./draft-fields";
 import {
-  DraftDoseFields,
+  dateInWords,
+  dosageText,
   draftItems,
-  emptyDraftRow,
-  rowsFromPrescription,
+  emptyRow,
+  isBlankRow,
+  prescribedDateError,
+  prescribedDateOf,
+  rowErrors,
+  rowFromLine,
+  rowProblem,
   type DraftRow,
-} from "./draft-fields";
+} from "./prescription-lines";
 import { cx } from "@/lib/utils";
+
+const rowsFromPrescription = (items: ApiPrescriptionView["items"]) =>
+  items.length ? items.map(rowFromLine) : [emptyRow()];
 
 const STATUS_META: Record<BackendRxStatus, { label: string; tone: "teal" | "amber" | "danger" | "gray" }> = {
   DANG_DOC: { label: "Đang đọc", tone: "amber" },
@@ -34,6 +44,8 @@ const STATUS_META: Record<BackendRxStatus, { label: string; tone: "teal" | "ambe
   TU_CHOI: { label: "Từ chối", tone: "danger" },
   KHUYEN_DI_KHAM: { label: "Khuyên đi khám", tone: "danger" },
 };
+
+const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
 export function ApiWallet({ token }: { token: string }) {
   const [page, setPage] = useState(0);
@@ -77,7 +89,7 @@ export function ApiWallet({ token }: { token: string }) {
         const view = await apiGetMyPrescription(token, id);
         setSelectedId(id);
         setDetail(view);
-        setPrescribedDate(view.prescribedDate ?? "");
+        setPrescribedDate(prescribedDateOf(view));
         setRows(rowsFromPrescription(view.items));
         setDirty(false);
       } catch (err) {
@@ -114,6 +126,12 @@ export function ApiWallet({ token }: { token: string }) {
 
   async function saveDraft(): Promise<ApiPrescriptionView | null> {
     if (!detail) return null;
+    const wrong = rows.findIndex((row) => !isBlankRow(row) && Object.keys(rowErrors(row)).length > 0);
+    if (wrong >= 0 || rows.every(isBlankRow)) {
+      setNotice("");
+      setError(wrong < 0 ? "Cần ít nhất một dòng thuốc có tên và số lượng nguyên dương." : rowProblem(rows[wrong], wrong + 1));
+      return null;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -126,12 +144,7 @@ export function ApiWallet({ token }: { token: string }) {
       const updated = await apiGetMyPrescription(token, detail.id);
       setDetail(updated);
       setDirty(false);
-      setRows(
-        rowsFromPrescription(updated.items).map((row) => ({
-          ...row,
-          acknowledged: rows.some((old) => old.id === row.id && old.acknowledged),
-        })),
-      );
+      setRows(rowsFromPrescription(updated.items));
       setNotice("Đã lưu thay đổi đơn thuốc.");
       return updated;
     } catch (err) {
@@ -144,9 +157,12 @@ export function ApiWallet({ token }: { token: string }) {
 
   async function confirmRx() {
     if (!detail) return;
-    if (rows.some((row) => row.needsReview && !row.acknowledged)) {
-      setError("Đối chiếu các dòng được đánh dấu với đơn gốc trước khi xác nhận.");
-      return;
+    if (detail.type === "DON_BAC_SI") {
+      const dateError = prescribedDateError(prescribedDate, todayIso());
+      if (dateError) {
+        setNotice("");
+        return setError(dateError);
+      }
     }
     const current = detail.type === "DON_BAC_SI" && dirty ? await saveDraft() : detail;
     if (!current) return;
@@ -174,12 +190,12 @@ export function ApiWallet({ token }: { token: string }) {
       const response = await apiReadMyPrescription(token, detail.id, detail.version);
       const view = response.prescription;
       setDetail(view);
-      setPrescribedDate(view.prescribedDate ?? "");
+      setPrescribedDate(prescribedDateOf(view));
       setRows(rowsFromPrescription(view.items));
       setDirty(false);
       setNotice(
         response.result === "DA_DOC"
-          ? "Đã đọc ảnh. Đối chiếu từng dòng trước khi gửi."
+          ? "Đã đọc ảnh đơn. Hãy so với đơn giấy và sửa dòng tô vàng nếu sai."
           : "Chưa đọc được ảnh. Bạn có thể nhập tay hoặc thử lại.",
       );
     } catch (failure) {
@@ -190,7 +206,7 @@ export function ApiWallet({ token }: { token: string }) {
   }
 
   function editRow(key: string, fields: Partial<DraftRow>) {
-    if (Object.keys(fields).some((field) => field !== "acknowledged")) setDirty(true);
+    setDirty(true);
     setRows((previous) => previous.map((row) => (row.key === key ? { ...row, ...fields } : row)));
   }
 
@@ -198,9 +214,8 @@ export function ApiWallet({ token }: { token: string }) {
     <>
       <PageHeader
         title="Ví đơn thuốc"
-        desc="Xem danh sách đơn bác sĩ và phiếu tư vấn từ máy chủ, xác nhận đơn chờ và chuyển sang đặt thuốc khi đã duyệt."
+        desc="Xem danh sách đơn bác sĩ và phiếu tư vấn, xác nhận đơn chờ và chuyển sang đặt thuốc khi đã duyệt."
       >
-        <Badge tone="teal">Kết nối API</Badge>
         <Link href="/submit-prescription" className="btn btn-primary">
           <ScanLine aria-hidden className="size-5" /> Gửi đơn mới
         </Link>
@@ -290,7 +305,7 @@ export function ApiWallet({ token }: { token: string }) {
                       {detail.type === "PHIEU_DUOC_SI" ? "Phiếu tư vấn dược sĩ" : "Đơn bác sĩ"}
                     </h2>
                     <p className="mt-0.5 text-xs text-pe-muted">
-                      ID: <code>{detail.id}</code> · Phiên bản v{detail.version}
+                      Mã đơn: <code>{detail.id}</code> · Phiên bản v{detail.version}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -334,6 +349,9 @@ export function ApiWallet({ token }: { token: string }) {
                           setDirty(true);
                         }}
                       />
+                      {prescribedDate && (
+                        <span className="mt-1.5 block font-semibold text-pe-ink">{dateInWords(prescribedDate)}</span>
+                      )}
                     </Field>
                     {detail.hasImage && !detail.items.length && (
                       <button
@@ -345,10 +363,16 @@ export function ApiWallet({ token }: { token: string }) {
                         Đọc ảnh đơn thuốc
                       </button>
                     )}
+                    <p className="text-sm font-semibold text-pe-amber">
+                      Hãy đếm lại số thuốc so với đơn giấy, AI có thể bỏ sót.
+                    </p>
                     {rows.map((r, i) => (
                       <div
                         key={r.key}
-                        className="grid gap-3 rounded-field border border-pe-border bg-pe-surface p-3 sm:grid-cols-[1fr_100px_auto]"
+                        className={cx(
+                          "grid gap-3 rounded-field border border-pe-border p-3 sm:grid-cols-[1fr_100px_auto]",
+                          r.needsReview ? "bg-pe-callout-bg" : "bg-pe-surface",
+                        )}
                       >
                         <input
                           className="field"
@@ -388,7 +412,7 @@ export function ApiWallet({ token }: { token: string }) {
                         type="button"
                         onClick={() => {
                           setDirty(true);
-                          setRows((prev) => [...prev, emptyDraftRow()]);
+                          setRows((prev) => [...prev, emptyRow()]);
                         }}
                         className="btn btn-outline text-sm"
                       >
@@ -420,7 +444,8 @@ export function ApiWallet({ token }: { token: string }) {
                     <ul className="divide-y divide-pe-border rounded-field border border-pe-border">
                       {detail.items.map((line) => (
                         <li key={line.id} className="p-3.5 text-sm">
-                          <p className="font-semibold text-pe-ink">{line.name}</p>
+                          <p className="font-semibold text-pe-ink">{line.name ?? "Chưa đọc được tên"}</p>
+                          {dosageText(line) && <p className="mt-0.5 text-pe-ink">Liều dùng: {dosageText(line)}</p>}
                           <p className="mt-0.5 text-pe-muted">
                             {line.usage || "Chưa ghi cách dùng"} · Kê: {line.requestedQuantity ?? "—"} · Đã
                             duyệt: <strong className="text-pe-teal">{line.approvedQuantity}</strong>

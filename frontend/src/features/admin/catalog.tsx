@@ -108,7 +108,7 @@ function CatalogForm({
           onChange={(e) => setForm({ ...form, name: e.target.value })}
         />
       </Field>
-      <Field label="Slug">
+      <Field label="Tên viết liền trên đường dẫn">
         <input
           className="field"
           value={form.slug}

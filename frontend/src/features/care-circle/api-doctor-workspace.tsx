@@ -749,19 +749,18 @@ export function ApiDoctorWorkspace({ token }: { token: string }) {
               <Card className="border-staff-border p-4 shadow-none">
                 <h2 className="text-base font-bold text-pe-ink">Chấp nhận lời mời chia sẻ</h2>
                 <p className="mt-1 text-xs text-pe-muted">
-                  Bản backend hiện tại chấp nhận lời mời theo mã người gửi (
-                  <code>POST /doctor/shares/&#123;patientId&#125;/accept</code>). Danh sách lời mời
-                  đang chờ sẽ hiển thị khi có API tương ứng.
+                  Nhập mã do bệnh nhân gửi để chấp nhận lời mời. Hiện chưa xem được danh sách lời mời
+                  đang chờ.
                 </p>
 
                 <form onSubmit={handleAcceptShare} className="mt-3 flex flex-wrap items-end gap-2">
                   <label className="min-w-[240px] flex-1">
                     <span className="mb-1 block text-xs font-semibold text-pe-ink">
-                      Mã bệnh nhân gửi lời mời (UUID)
+                      Mã bệnh nhân gửi lời mời
                     </span>
                     <input
                       className="field min-h-10 rounded-lg border-staff-border py-2 text-sm tabular-nums"
-                      placeholder="Nhập UUID bệnh nhân..."
+                      placeholder="Nhập mã bệnh nhân..."
                       value={invitePatientId}
                       onChange={(e) => setInvitePatientId(e.target.value)}
                     />

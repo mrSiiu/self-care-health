@@ -100,7 +100,7 @@ const FAQS = [
   },
   {
     q: "Giá hiển thị có thay đổi khi tôi xác nhận đặt không?",
-    a: "Giá cuối cùng và tổng tiền đơn hàng luôn được backend kiểm tra lại từ bảng giá hiện hành cùng tồn kho theo lô ngay tại thời điểm bạn xác nhận đặt.",
+    a: "Giá cuối cùng và tổng tiền đơn hàng luôn được nhà thuốc kiểm tra lại theo bảng giá hiện hành và số thuốc còn trong kho ngay khi bạn xác nhận đặt.",
   },
   {
     q: "Tôi có thể nhờ trợ lý AI chọn giúp thuốc hoặc liều dùng không?",
@@ -324,7 +324,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     </span>
                   </p>
                   <p className="mt-0.5 text-xs text-pe-muted">
-                    Giá tham chiếu đơn vị; tổng tiền cuối cùng do backend xác nhận khi đặt.
+                    Giá tham chiếu đơn vị; tổng tiền cuối cùng được xác nhận khi đặt.
                   </p>
                 </div>
 
@@ -627,7 +627,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                   step: "3",
                   icon: PackageCheck,
                   title: "Đặt & Nhận thuốc",
-                  desc: "Backend kiểm tra lại giá, giữ tồn theo lô và xác nhận hình thức nhận.",
+                  desc: "Nhà thuốc kiểm tra lại giá, giữ thuốc cho bạn và xác nhận cách nhận.",
                 },
               ].map(({ step, icon: Icon, title, desc }) => (
                 <li
@@ -700,7 +700,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-pe-muted">Chưa có thông tin chi nhánh từ máy chủ.</p>
+              <p className="mt-3 text-sm text-pe-muted">Chưa có thông tin chi nhánh.</p>
             )}
           </section>
 

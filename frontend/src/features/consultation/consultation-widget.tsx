@@ -9,6 +9,7 @@ import {
   apiOpenConsultation,
   apiSendConsultationMessage,
 } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { useApiResource } from "@/lib/use-api-resource";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useStore } from "@/store";
@@ -121,7 +122,7 @@ function ConsultationDialog({ token }: { token: string | null }) {
             )}
             {list.data?.map((item) => (
               <option key={item.id} value={item.id}>
-                {new Date(item.createdAt).toLocaleString("vi-VN")} · {item.status}
+                {new Date(item.createdAt).toLocaleString("vi-VN")} · {statusLabel("consultation", item.status)}
               </option>
             ))}
           </select>

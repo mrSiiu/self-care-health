@@ -32,6 +32,7 @@ import {
   type ApiTransfer,
   type ApiTransferState,
 } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { dmy, money } from "@/lib/utils";
 
 const TRANSFER_BADGE: Record<ApiTransferState, { label: string; tone: "gray" | "amber" | "teal" | "danger" }> = {
@@ -42,7 +43,7 @@ const TRANSFER_BADGE: Record<ApiTransferState, { label: string; tone: "gray" | "
 };
 
 const INVOICE_BADGE: Record<string, { label: string; tone: "gray" | "amber" | "teal" }> = {
-  PENDING: { label: "Chờ xử lý (chưa có gateway)", tone: "gray" },
+  PENDING: { label: "Chờ xử lý", tone: "gray" },
   RETRYABLE: { label: "Cần thử lại", tone: "amber" },
   ISSUED: { label: "Đã phát hành", tone: "teal" },
 };
@@ -84,7 +85,7 @@ export function BranchLookupPanel({ token, branchId }: { token: string; branchId
       setError(
         err instanceof ApiError
           ? err.message
-          : "Không tra cứu được khách hàng. Kiểm tra số E.164 và quyền LOOKUP.",
+          : "Không tra cứu được khách hàng. Kiểm tra số điện thoại và quyền tra cứu của bạn.",
       );
     } finally {
       setBusy(false);
@@ -96,12 +97,12 @@ export function BranchLookupPanel({ token, branchId }: { token: string; branchId
       <Card className="border-staff-border p-4 shadow-none">
         <h2 className="text-base font-bold text-pe-ink">Tra khách và đơn cũ theo chi nhánh</h2>
         <p className="mt-1 text-xs text-pe-muted">
-          Chỉ trả hồ sơ khớp chính xác số điện thoại đã xác minh (E.164, ví dụ <code>+84901234567</code>)
-          và khách còn đồng ý hỗ trợ tại chi nhánh. Số điện thoại chỉ gửi trong body API, không đưa lên URL.
+          Chỉ tìm thấy khách có đúng số điện thoại đã xác minh (ghi theo dạng +84901234567) và còn đồng ý
+          cho chi nhánh hỗ trợ.
         </p>
 
         <form onSubmit={handleLookup} className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Số điện thoại (E.164)" className="min-w-[240px] flex-1">
+          <Field label="Số điện thoại (bắt đầu bằng +84)" className="min-w-[240px] flex-1">
             <input
               type="tel"
               inputMode="tel"
@@ -168,7 +169,7 @@ export function BranchLookupPanel({ token, branchId }: { token: string; branchId
                         {new Date(ord.createdAt).toLocaleString("vi-VN")}
                       </td>
                       <td className="px-2.5 py-1.5">
-                        <Badge tone="gray">{ord.status}</Badge>
+                        <Badge tone="gray">{statusLabel("order", ord.status)}</Badge>
                       </td>
                       <td className="px-2.5 py-1.5 text-pe-body">
                         {ord.products.length ? ord.products.join(", ") : "—"}
@@ -313,15 +314,15 @@ export function BranchCounterPanel({ token, branchId }: { token: string; branchI
       <div className="grid items-start gap-3 lg:grid-cols-2">
         {/* Ghi phiếu thu */}
         <Card className="border-staff-border p-4 shadow-none">
-          <h2 className="text-base font-bold text-pe-ink">Ghi phiếu thu (đơn HOAN_TAT)</h2>
+          <h2 className="text-base font-bold text-pe-ink">Ghi phiếu thu (đơn đã hoàn tất)</h2>
           <p className="mt-1 text-xs text-pe-muted">
-            Yêu cầu quyền <code>COUNTER</code>. Tổng tiền mặt + chuyển khoản phải khớp tổng tiền đơn hàng.
+            Cần quyền bán tại quầy. Tổng tiền mặt + chuyển khoản phải khớp tổng tiền đơn hàng.
           </p>
           <form onSubmit={submitReceipt} className="mt-3 space-y-2.5">
-            <Field label="Mã đơn hàng (UUID)">
+            <Field label="Mã đơn hàng">
               <input
                 className="field min-h-9 py-1.5 text-sm tabular-nums"
-                placeholder="UUID đơn đã HOAN_TAT"
+                placeholder="Mã đơn đã hoàn tất"
                 value={orderId}
                 onChange={(e) => setOrderId(e.target.value)}
               />
@@ -386,14 +387,14 @@ export function BranchCounterPanel({ token, branchId }: { token: string; branchI
         <Card className="border-staff-border p-4 shadow-none">
           <h2 className="text-base font-bold text-pe-ink">Hóa đơn điện tử</h2>
           <p className="mt-1 text-xs text-pe-muted">
-            Yêu cầu quyền <code>INVOICE</code>. Chỉ phát hành cho đơn hoàn tất đã có phiếu thu xác nhận.
-            Khi chưa cấu hình gateway, trạng thái là <code>PENDING</code>.
+            Cần quyền phát hành hóa đơn. Chỉ phát hành cho đơn hoàn tất đã có phiếu thu xác nhận.
+            Khi chưa nối dịch vụ hóa đơn điện tử, hóa đơn ở trạng thái &quot;Chờ xử lý&quot;.
           </p>
           <div className="mt-3 space-y-2.5">
-            <Field label="Mã đơn hàng (UUID)">
+            <Field label="Mã đơn hàng">
               <input
                 className="field min-h-9 py-1.5 text-sm tabular-nums"
-                placeholder="UUID đơn đã có phiếu thu"
+                placeholder="Mã đơn đã có phiếu thu"
                 value={invoiceOrderId}
                 onChange={(e) => setInvoiceOrderId(e.target.value)}
               />
@@ -450,7 +451,7 @@ export function BranchCounterPanel({ token, branchId }: { token: string; branchI
       <Card className="border-staff-border p-4 shadow-none">
         <h2 className="text-base font-bold text-pe-ink">Tổng kết ca bán hàng</h2>
         <p className="mt-1 text-xs text-pe-muted">
-          Khoảng thời gian <code>[từ, đến)</code> tối đa 24 giờ. Tổng chỉ tính từ các phiếu thu đã xác nhận.
+          Khoảng thời gian tối đa 24 giờ. Tổng chỉ tính từ các phiếu thu đã xác nhận.
         </p>
 
         <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -698,8 +699,8 @@ export function BranchTransferPanel({
           <div>
             <h2 className="text-base font-bold text-pe-ink">Tạo phiếu chuyển hàng nội bộ (nháp)</h2>
             <p className="text-xs text-pe-muted">
-              Tồn nguồn chỉ trừ khi chuyển sang <code>IN_TRANSIT</code>; tồn đích chỉ cộng khi xác nhận{" "}
-              <code>RECEIVED</code> khớp số lượng.
+              Kho gửi chỉ trừ hàng khi phiếu sang &quot;Đang chuyển&quot;; kho nhận chỉ cộng hàng khi xác nhận
+              &quot;Đã nhận&quot; đúng số lượng.
             </p>
           </div>
           <button
@@ -726,10 +727,10 @@ export function BranchTransferPanel({
               ))}
             </select>
           </Field>
-          <Field label="Mã lô nguồn (UUID)" className="sm:col-span-2">
+          <Field label="Mã lô gửi đi" className="sm:col-span-2">
             <input
               className="field min-h-9 py-1.5 text-xs tabular-nums"
-              placeholder="UUID lô tồn nguồn"
+              placeholder="Mã lô trong kho gửi"
               value={sourceLot}
               onChange={(e) => setSourceLot(e.target.value)}
             />
@@ -918,24 +919,24 @@ export function BranchAssistedOrderPanel({ token, branchId }: { token: string; b
       <Card className="border-staff-border p-4 shadow-none">
         <h2 className="text-base font-bold text-pe-ink">Lên đơn online hỗ trợ khách</h2>
         <p className="mt-1 text-xs text-pe-muted">
-          Yêu cầu quyền <code>ASSIST</code> và khách còn đồng ý hỗ trợ tại chi nhánh. Bước này chỉ tạo
+          Cần quyền hỗ trợ khách và khách còn đồng ý hỗ trợ tại chi nhánh. Bước này chỉ tạo
           đề xuất báo giá (hiệu lực tối đa 24 giờ), <strong>chưa giữ tồn kho</strong> cho tới khi khách xác nhận.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-3 space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-3">
-            <Field label="Mã khách hàng (UUID)">
+            <Field label="Mã khách hàng">
               <input
                 className="field min-h-9 py-1.5 text-xs tabular-nums"
-                placeholder="UUID khách"
+                placeholder="Mã khách hàng"
                 value={customerId}
                 onChange={(e) => setCustomerId(e.target.value)}
               />
             </Field>
-            <Field label="Mã đơn thuốc đã duyệt (UUID)">
+            <Field label="Mã đơn thuốc đã duyệt">
               <input
                 className="field min-h-9 py-1.5 text-xs tabular-nums"
-                placeholder="UUID đơn thuốc"
+                placeholder="Mã đơn thuốc"
                 value={prescriptionId}
                 onChange={(e) => setPrescriptionId(e.target.value)}
               />
@@ -971,7 +972,7 @@ export function BranchAssistedOrderPanel({ token, branchId }: { token: string; b
               >
                 <input
                   className="field min-h-9 py-1 text-xs tabular-nums"
-                  placeholder="UUID dòng thuốc (lineId)"
+                  placeholder="Mã dòng thuốc"
                   value={row.lineId}
                   onChange={(e) =>
                     setItems((prev) =>
@@ -1038,7 +1039,7 @@ export function BranchAssistedOrderPanel({ token, branchId }: { token: string; b
               </h3>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge tone="teal">{proposal.status}</Badge>
+              <Badge tone="teal">{statusLabel("proposal", proposal.status)}</Badge>
               {proposal.pickupOnly && <Badge tone="amber">Chỉ nhận tại quầy (ETC)</Badge>}
             </div>
           </div>

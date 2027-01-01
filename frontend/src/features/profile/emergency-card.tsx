@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { ResourceStatus } from "@/components/layout/resource-status";
-import { Card, Field, PageHeader } from "@/components/ui";
+import { Card, Empty, Field, PageHeader } from "@/components/ui";
 import { useCabinet } from "@/features/cabinet/cabinet";
 import { MedicinePicker } from "@/features/medicines/medicine-picker";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/lib/api-client";
 import { useApiResource } from "@/lib/use-api-resource";
 import { useStore } from "@/store";
+import { emergencyInfo } from "./emergency-info";
 
 export function EmergencyCard() {
   const { profile, apiToken } = useStore();
@@ -37,6 +38,12 @@ export function EmergencyCard() {
     !profile.loading &&
     !allergies.loading &&
     !cabinet.loading;
+  const info = emergencyInfo({
+    allergies: allergies.data?.map((item) => item.ingredient) ?? [],
+    allergyNote: profile.data?.allergyNote,
+    conditions: profile.data?.conditions,
+    medicines: names,
+  });
   async function change(id: string, remove = false) {
     if (!apiToken) return;
     setBusy(true);
@@ -59,7 +66,7 @@ export function EmergencyCard() {
     <div className="space-y-4">
       <div className="no-print">
         <PageHeader title="Thẻ sức khỏe khẩn cấp">
-          <button className="btn btn-primary" disabled={!loaded} onClick={() => window.print()}>
+          <button className="btn btn-primary" disabled={!loaded || !info.declared} onClick={() => window.print()}>
             In thẻ
           </button>
         </PageHeader>
@@ -67,17 +74,19 @@ export function EmergencyCard() {
       <ResourceStatus {...profile} />
       <ResourceStatus {...allergies} />
       <ResourceStatus {...cabinet} />
-      {loaded && (
+      {loaded && !info.declared && (
+        <Empty title="Chưa có thông tin sức khỏe của bạn">
+          <p>Khai dị ứng ở bên dưới, hoặc ghi bệnh nền trong Thông tin cá nhân, rồi quay lại để in thẻ.</p>
+        </Empty>
+      )}
+      {loaded && info.declared && (
         <Card className="space-y-3">
           <h2 className="text-xl font-bold">{profile.data?.name}</h2>
           <p>
-            Dị ứng đã ghi nhận: {allergies.data?.map((item) => item.ingredient).join(", ") || "Chưa khai báo"}
+            Dị ứng thuốc: <strong>{info.allergies}</strong>
           </p>
-          {profile.data?.allergyNote && (
-            <p className="whitespace-pre-wrap">Ghi chú dị ứng: {profile.data.allergyNote}</p>
-          )}
-          <p className="whitespace-pre-wrap">Bệnh nền: {profile.data?.conditions || "Chưa khai báo"}</p>
-          <p>Thuốc đang dùng: {names.join(", ") || "Chưa khai báo"}</p>
+          <p className="whitespace-pre-wrap">Bệnh nền: {info.conditions}</p>
+          <p>Thuốc đang dùng: {info.medicines}</p>
         </Card>
       )}
       <Card className="no-print space-y-3">

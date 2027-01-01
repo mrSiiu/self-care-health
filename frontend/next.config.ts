@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   // Gói gọn máy chủ và thư viện cần thiết vào .next/standalone để đóng Docker
   output: "standalone",
   poweredByHeader: false,
+  // Backend chờ AI đọc đơn tối đa 30 giây, nên proxy phải chờ lâu hơn mức mặc định 30 giây
+  experimental: { proxyTimeout: 45_000 },
   turbopack: { root: path.resolve(__dirname) },
   images: {
     // Trình duyệt mới nhận AVIF, còn lại nhận WebP, đúng cỡ màn hình

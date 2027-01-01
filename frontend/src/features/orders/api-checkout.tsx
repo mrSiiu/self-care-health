@@ -20,6 +20,7 @@ import {
   type ApiOrderRequest,
   type ApiOrderView,
 } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { useApiResource } from "@/lib/use-api-resource";
 import { money } from "@/lib/utils";
 import { useStore } from "@/store";
@@ -153,7 +154,7 @@ export function ApiCheckout({
           <Card key={proposal.id}>
             <p>
               {names.get(proposal.branchId) ?? proposal.branchId} · {money(proposal.quotedTotal)} ·{" "}
-              {proposal.status}
+              {statusLabel("proposal", proposal.status)}
             </p>
             <p>Tạo lúc {new Date(proposal.createdAt).toLocaleString("vi-VN")}</p>
             {proposal.status === "AVAILABLE" && (

@@ -42,7 +42,7 @@ export function LiveMedicineDetail({ slug }: { slug: string }) {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Không tìm thấy thông tin thuốc trên máy chủ.");
+        setError(err instanceof Error ? err.message : "Không tìm thấy thông tin thuốc.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -53,13 +53,13 @@ export function LiveMedicineDetail({ slug }: { slug: string }) {
   }, [slug]);
 
   if (loading) {
-    return <Card className="py-12 text-center text-pe-muted">Đang tải thông tin thuốc từ máy chủ...</Card>;
+    return <Card className="py-12 text-center text-pe-muted">Đang tải thông tin thuốc...</Card>;
   }
 
   if (error || !detail) {
     return (
       <Empty title="Không tìm thấy thuốc">
-        <p>{error ?? "Sản phẩm không tồn tại trên máy chủ."}</p>
+        <p>{error ?? "Thuốc này không có trong danh mục."}</p>
         <Link href="/medicines" className="btn btn-teal mt-4">
           Quay lại tra cứu
         </Link>

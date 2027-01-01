@@ -35,6 +35,17 @@ export interface ApiMedicinePage {
   hasNext: boolean;
 }
 
+export interface ApiMedicineSuggestion {
+  medicine: ApiMedicine;
+  ingredients: { name: string; strength: string | null }[];
+  match: "DUNG_TEN_THUOC" | "CUNG_HOAT_CHAT";
+}
+
+export interface ApiMedicineSuggestions {
+  name: string;
+  items: ApiMedicineSuggestion[];
+}
+
 export interface ApiIngredient {
   id: string;
   name: string;
@@ -72,7 +83,8 @@ export type BackendRxStatus =
 
 export interface ApiPrescriptionLine {
   id: string;
-  name: string;
+  /** Null khi AI không đọc được tên. */
+  name: string | null;
   medicineId: string | null;
   requestedQuantity: number | null;
   approvedQuantity: number;
@@ -118,6 +130,7 @@ export interface ApiPrescriptionDraft {
   version: number;
   prescribedDate: string | null;
   items: {
+    /** Mã dòng đã có. Bỏ trống thì backend tạo dòng nhập tay mới. */
     id?: string;
     name: string;
     quantity: number;
@@ -310,9 +323,9 @@ function defaultMessageForStatus(status: number): string {
     case 502:
     case 503:
     case 504:
-      return "Không kết nối được tới máy chủ backend. Hãy thử lại sau.";
+      return "Chưa kết nối được máy chủ. Thử lại sau.";
     default:
-      return "Đã có lỗi xảy ra khi gọi máy chủ.";
+      return "Đã có lỗi xảy ra. Vui lòng thử lại sau.";
   }
 }
 
@@ -324,6 +337,9 @@ async function parseErrorMessage(res: Response): Promise<string> {
       if (typeof body.detail === "string" && body.detail.trim()) return body.detail;
       if (typeof body.message === "string" && body.message.trim()) return body.message;
       if (typeof body.title === "string" && body.title.trim()) return body.title;
+    } else if (res.status >= 500) {
+      // Máy chủ luôn báo lỗi bằng JSON; chữ thường là do web không nối được tới máy chủ
+      return defaultMessageForStatus(503);
     } else {
       const text = await res.text();
       if (text.trim() && text.length < 300) return text.trim();
@@ -364,7 +380,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(503, "Không kết nối được tới máy chủ backend. Vui lòng kiểm tra dịch vụ.");
+    throw new ApiError(503, "Chưa kết nối được máy chủ. Thử lại sau.");
   }
 
   if (!res.ok) {
@@ -444,6 +460,7 @@ export function apiEditMyPrescription(token: string, id: string, draft: ApiPresc
   });
 }
 
+/** Nhờ AI đọc ảnh đơn. Có thể chờ khoảng 30 giây. */
 export function apiReadMyPrescription(token: string, id: string, version: number) {
   return request<{ result: "DA_DOC" | "KHONG_DOC_DUOC"; prescription: ApiPrescriptionView }>(
     `/me/prescriptions/${encodeURIComponent(id)}/read`,
@@ -499,6 +516,15 @@ export function apiDecidePharmacistPrescription(
     method: "POST",
     token,
     json: decision,
+  });
+}
+
+/** Kết quả theo đúng thứ tự tên gửi lên. Tên thuốc nằm trong body, không nằm trong URL. */
+export function apiSuggestMedicines(token: string, names: string[]) {
+  return request<ApiMedicineSuggestions[]>("/pharmacist/medicine-suggestions", {
+    method: "POST",
+    token,
+    json: { names },
   });
 }
 

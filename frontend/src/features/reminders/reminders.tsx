@@ -21,6 +21,12 @@ export function Reminders() {
   return <DoseList key={apiToken} token={apiToken} zone={profile.data.zone} />;
 }
 
+/** "Asia/Ho_Chi_Minh" thành "Giờ Đông Dương". */
+const zoneName = (zone: string) =>
+  new Intl.DateTimeFormat("vi-VN", { timeZone: zone, timeZoneName: "long" })
+    .formatToParts(new Date())
+    .find((part) => part.type === "timeZoneName")?.value ?? zone;
+
 function DoseList({ token, zone }: { token: string; zone: string }) {
   const [from, setFrom] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: zone }));
   const [to, setTo] = useState(() => addDays(from, 6));
@@ -43,7 +49,7 @@ function DoseList({ token, zone }: { token: string; zone: string }) {
   }
   return (
     <>
-      <PageHeader title="Lịch nhắc uống thuốc" desc={`Lịch theo ngày đã lưu. Múi giờ hiển thị ${zone}.`} />
+      <PageHeader title="Lịch nhắc uống thuốc" desc={`Lịch theo ngày đã lưu. Hiển thị theo ${zoneName(zone)}.`} />
       <Card className="grid gap-3 sm:grid-cols-2">
         <Field label="Từ ngày">
           <input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

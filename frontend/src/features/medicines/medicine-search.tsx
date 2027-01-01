@@ -133,7 +133,7 @@ export function MedicineSearch({
         .catch((err: unknown) => {
           if (!cancelled) {
             setApiData(null);
-            setApiError(err instanceof Error ? err.message : "Không tải được danh mục từ máy chủ.");
+            setApiError(err instanceof Error ? err.message : "Không tải được danh mục thuốc.");
           }
         })
         .finally(() => {
@@ -410,14 +410,14 @@ export function MedicineSearch({
               </div>
             </div>
             <p className="mt-2.5 text-xs text-pe-muted">
-              Thuốc kê đơn chỉ đặt được khi có đơn bác sĩ đã được dược sĩ duyệt. Giá bán cuối cùng do backend
-              xác nhận.
+              Thuốc kê đơn chỉ đặt được khi có đơn bác sĩ đã được dược sĩ duyệt. Giá bán cuối cùng được
+              xác nhận khi đặt.
             </p>
           </div>
 
           <div className="space-y-4">
             {apiError && (
-              <Notice tone="danger" title="Không tải được danh mục máy chủ">
+              <Notice tone="danger" title="Không tải được danh mục thuốc">
                 <p className="text-sm">{apiError}</p>
                 <button
                   type="button"

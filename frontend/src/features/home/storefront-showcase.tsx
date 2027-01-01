@@ -35,7 +35,7 @@ export function StorefrontShowcase() {
         .catch((err: unknown) => {
           if (active) {
             setApiItems([]);
-            setApiError(err instanceof Error ? err.message : "Chưa tải được danh mục máy chủ.");
+            setApiError(err instanceof Error ? err.message : "Chưa tải được danh mục thuốc.");
           }
         })
         .finally(() => {
@@ -170,7 +170,7 @@ export function StorefrontShowcase() {
 
               {/* Lưới 4 cột thẻ sản phẩm trắng */}
               {apiError ? (
-                <Notice tone="danger" title="Chưa kết nối được máy chủ DAV">
+                <Notice tone="danger" title="Chưa tải được danh mục thuốc">
                   <p className="text-sm">{apiError}</p>
                   <button
                     type="button"
@@ -265,7 +265,7 @@ export function StorefrontShowcase() {
                 </div>
               ) : (
                 <Card className="text-center text-pe-muted">
-                  {apiLoading ? "Đang tải sản phẩm từ máy chủ..." : "Chưa có sản phẩm phù hợp bộ lọc."}
+                  {apiLoading ? "Đang tải sản phẩm..." : "Chưa có sản phẩm phù hợp bộ lọc."}
                 </Card>
               )}
               <div className="mt-6 flex justify-center">

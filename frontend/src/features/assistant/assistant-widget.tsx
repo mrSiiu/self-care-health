@@ -111,7 +111,7 @@ function AssistantDialog({ apiToken }: { apiToken: string | null }) {
         ]);
       }
     } catch (err) {
-      setApiError(err instanceof ApiError ? err.message : "Không khởi tạo được phiên hỏi đáp backend.");
+      setApiError(err instanceof ApiError ? err.message : "Chưa mở được phiên hỏi đáp. Thử lại sau.");
     } finally {
       setApiBusy(false);
     }

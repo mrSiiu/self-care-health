@@ -130,7 +130,7 @@ const SLIDES: HeroSlide[] = [
     badge: "Đối chiếu Cục Quản lý Dược (DAV)",
     title: "Tra cứu danh mục &",
     highlight: "tồn kho theo từng chi nhánh",
-    desc: "Tìm nhanh theo tên thuốc, hoạt chất hoặc số đăng ký lưu hành. Giá bán và lô tồn kho luôn được xác nhận minh bạch tại backend.",
+    desc: "Tìm nhanh theo tên thuốc, hoạt chất hoặc số đăng ký lưu hành. Giá bán và lô tồn kho luôn được kiểm tra lại khi bạn đặt.",
     primaryLabel: "Xem danh mục DAV",
     primaryHref: "/medicines",
     primaryIcon: "shield",

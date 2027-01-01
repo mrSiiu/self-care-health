@@ -75,7 +75,7 @@ function ProfileForm({
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </Field>
-          <Field label="Múi giờ (IANA)">
+          <Field label="Múi giờ">
             <input
               className="field"
               value={form.zone}

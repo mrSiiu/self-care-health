@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ResourceStatus } from "@/components/layout/resource-status";
 import { Card, Field, PageHeader } from "@/components/ui";
 import { apiErrorMessage, apiInviteDoctor, apiListShares, apiRevokeDoctor } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { useApiResource } from "@/lib/use-api-resource";
 import { useStore } from "@/store";
 
@@ -71,7 +72,7 @@ function Shares({ token }: { token: string }) {
           <Card key={share.doctorId} className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <strong>{share.name}</strong>
-              <p>{share.status}</p>
+              <p>{statusLabel("share", share.status)}</p>
             </div>
             {!share.revokedAt && (
               <button

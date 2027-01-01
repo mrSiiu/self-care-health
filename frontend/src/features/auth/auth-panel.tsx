@@ -198,7 +198,7 @@ export function AuthPanel({
       });
       finishAuth(mappedRole);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chưa kết nối được máy chủ backend.");
+      setError(err instanceof ApiError ? err.message : "Chưa kết nối được máy chủ. Thử lại sau.");
       setInfo("");
       if (err instanceof ApiError && err.status >= 502) {
         setBackendStatus("offline");
@@ -277,9 +277,9 @@ export function AuthPanel({
           </div>
         )}
 
-        {/* Chuyển đổi Đăng nhập / Đăng ký + chấm trạng thái API */}
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-field border border-pe-border bg-pe-surface p-1">
+        {/* Chuyển đổi Đăng nhập / Đăng ký + báo mất kết nối */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex shrink-0 rounded-field border border-pe-border bg-pe-surface p-1">
             {variant === "drawer" ? (
               <>
                 <button
@@ -319,33 +319,15 @@ export function AuthPanel({
             )}
           </div>
 
-          <span
-            className={cx(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-              backendStatus === "online"
-                ? "bg-pe-success-soft text-pe-success"
-                : backendStatus === "offline"
-                  ? "bg-pe-amber-soft text-pe-amber"
-                  : "bg-pe-surface text-pe-muted",
-            )}
-          >
+          {backendStatus === "offline" && (
             <span
-              aria-hidden
-              className={cx(
-                "size-1.5 rounded-full",
-                backendStatus === "online"
-                  ? "bg-pe-success"
-                  : backendStatus === "offline"
-                    ? "bg-pe-amber"
-                    : "bg-pe-muted",
-              )}
-            />
-            {backendStatus === "online"
-              ? "API sẵn sàng"
-              : backendStatus === "offline"
-                ? "Offline"
-                : "Đang kiểm tra"}
-          </span>
+              role="status"
+              className="inline-flex items-center gap-1.5 rounded-field bg-pe-amber-soft px-2.5 py-1 text-xs font-semibold text-pe-amber"
+            >
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-pe-amber" />
+              Chưa kết nối được máy chủ. Thử lại sau.
+            </span>
+          )}
         </div>
 
         <form noValidate onSubmit={submitAuth} className="grid gap-4">
@@ -553,7 +535,7 @@ export function AuthPanel({
           {mode === "register" && (
             <p className="text-xs leading-4.5 text-pe-muted">
               Tài khoản mới nhận vai trò <strong className="text-pe-ink">Khách hàng</strong>. Tài khoản{" "}
-              <strong className="text-pe-ink">Dược sĩ</strong> do quản trị viên xác minh trong CSDL.
+              <strong className="text-pe-ink">Dược sĩ</strong> do quản trị viên xác minh.
             </p>
           )}
 

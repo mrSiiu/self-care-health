@@ -142,7 +142,7 @@ const SEASONAL_CARDS: TopicCard[] = [
 const TRUST_ITEMS = [
   { icon: ShieldCheck, title: "Thuốc rõ nguồn gốc", sub: "đối chiếu danh mục DAV" },
   { icon: ClipboardCheck, title: "Dược sĩ duyệt đơn", sub: "kiểm tra trước khi đặt" },
-  { icon: PackageCheck, title: "Giữ tồn theo lô", sub: "minh bạch giá tại backend" },
+  { icon: PackageCheck, title: "Giữ tồn theo lô", sub: "giá xác nhận khi đặt" },
   { icon: Store, title: "Nhận quầy & giao tận nơi", sub: "đúng quy định kê đơn" },
 ];
 

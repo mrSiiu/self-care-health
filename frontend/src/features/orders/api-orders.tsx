@@ -22,6 +22,7 @@ import {
   type ApiOrderHeader,
   type ApiOrderView,
 } from "@/lib/api-client";
+import { statusLabel } from "@/lib/status-labels";
 import { cx, money } from "@/lib/utils";
 
 type FilterTab = "all" | "active" | "done" | "cancelled";
@@ -148,9 +149,8 @@ export function ApiOrders({ token }: { token: string }) {
     <div className="space-y-5">
       <PageHeader
         title="Đơn của tôi"
-        desc="Theo dõi trạng thái đơn đặt từ backend. Đơn ở trạng thái Mới hoặc Đang chuẩn bị có thể hủy để hoàn lại số lượng đã duyệt."
+        desc="Theo dõi trạng thái đơn đặt thuốc. Đơn ở trạng thái Mới hoặc Đang chuẩn bị có thể hủy để hoàn lại số lượng đã duyệt."
       >
-        <Badge tone="teal">Kết nối API</Badge>
         <button
           type="button"
           onClick={() => void fetchOrders(page)}
@@ -316,7 +316,7 @@ export function ApiOrders({ token }: { token: string }) {
                   <div className="flex flex-wrap items-center justify-between gap-4 border-t border-pe-border pt-4">
                     <div className="space-y-1 text-xs text-pe-muted">
                       <p>
-                        Thanh toán: <strong className="text-pe-ink">{o.payment}</strong>
+                        Thanh toán: <strong className="text-pe-ink">{statusLabel("payment", o.payment)}</strong>
                       </p>
                       {o.address && (
                         <p className="flex items-start gap-1.5">
