@@ -1,3 +1,7 @@
+# -*- coding: utf-8 -*-
 # Phụ thuộc chạy dịch vụ FastAPI.
 fastapi==0.168.5
 uvicorn==0.58.0
+python-multipart==0.0.37
+numpy==2.2.6
+pillow==13.0.0

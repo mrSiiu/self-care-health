@@ -86,6 +86,10 @@ services:
     build:
       context: ../ai
       dockerfile: Dockerfile
+    # Tệp mô hình chép tay vào ai/models, không nằm trong Git hay image. Thiếu tệp thì hỏi đáp vẫn chạy.
+    volumes:
+      - ../ai/models:/srv/models:ro
+    mem_limit: 1536m
     networks: [ai]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]

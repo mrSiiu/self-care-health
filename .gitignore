@@ -8,6 +8,9 @@
 data/raw/
 data/processed/
 
+# Tệp mô hình AI, chép tay vào ai/models trên máy chạy
+ai/models/
+
 # Java / Maven
 backend/target/
 *.class

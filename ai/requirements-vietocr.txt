@@ -1,0 +1,4 @@
+# -*- coding: utf-8 -*-
+# Cài riêng bằng: pip install --no-deps -r requirements-vietocr.txt
+# VietOCR khai báo thêm nhiều gói chỉ dùng khi huấn luyện (albumentations, imgaug, gdown, lmdb).
+vietocr==0.3.13
