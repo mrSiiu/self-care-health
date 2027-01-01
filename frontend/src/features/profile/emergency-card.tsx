@@ -1,95 +1,146 @@
 "use client";
 
-import { Phone, Printer } from "@/components/ui/icons";
-import { UserAvatar } from "@/features/profile/user-avatar";
-import { Notice, PageHeader } from "@/components/ui";
-import { PROFILE, getMedicine } from "@/mocks";
+import { useCallback, useState } from "react";
+import { ResourceStatus } from "@/components/layout/resource-status";
+import { Card, Field, PageHeader } from "@/components/ui";
+import { useCabinet } from "@/features/cabinet/cabinet";
+import { MedicinePicker } from "@/features/medicines/medicine-picker";
+import {
+  apiErrorMessage,
+  apiGetMedicine,
+  apiListAllergies,
+  apiRemoveAllergy,
+  apiSetAllergy,
+} from "@/lib/api-client";
+import { useApiResource } from "@/lib/use-api-resource";
 import { useStore } from "@/store";
-import { dmy } from "@/lib/utils";
 
 export function EmergencyCard() {
-  const { cabinet } = useStore();
-  // Cùng một thuốc có thể nằm ở nhiều hộp trong tủ
-  const using = [
-    ...new Set(cabinet.filter((c) => c.status === "in_use").map((c) => getMedicine(c.slug)!.name)),
+  const { profile, apiToken } = useStore();
+  const cabinet = useCabinet();
+  const load = useCallback(() => apiListAllergies(apiToken!), [apiToken]);
+  const allergies = useApiResource(apiToken ? load : null);
+  const [medicineSlug, setMedicineSlug] = useState("");
+  const loadMedicine = useCallback(() => apiGetMedicine(medicineSlug), [medicineSlug]);
+  const medicine = useApiResource(medicineSlug ? loadMedicine : null);
+  const [ingredient, setIngredient] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const names = [
+    ...new Set(cabinet.data?.items.filter((item) => item.status === "DANG_DUNG").map((item) => item.name)),
   ];
+  const loaded =
+    profile.data &&
+    allergies.data &&
+    cabinet.data &&
+    !profile.loading &&
+    !allergies.loading &&
+    !cabinet.loading;
+  async function change(id: string, remove = false) {
+    if (!apiToken) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (remove) await apiRemoveAllergy(apiToken, id);
+      else {
+        await apiSetAllergy(apiToken, id.trim(), note);
+        setIngredient("");
+        setNote("");
+      }
+      allergies.reload();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="space-y-4">
       <div className="no-print">
-        <PageHeader
-          title="Thẻ sức khỏe khẩn cấp"
-          desc="In ra để trong ví hoặc dán ở cửa phòng. Người giúp bạn sẽ biết ngay cần nói gì với cấp cứu."
-        >
-          <button className="btn btn-primary" onClick={() => window.print()}>
-            <Printer aria-hidden className="size-5" /> In thẻ
+        <PageHeader title="Thẻ sức khỏe khẩn cấp">
+          <button className="btn btn-primary" disabled={!loaded} onClick={() => window.print()}>
+            In thẻ
           </button>
         </PageHeader>
       </div>
-      <article className="overflow-hidden rounded-card border-2 border-pe-teal bg-white shadow-card">
-        <div className="flex flex-wrap items-center gap-5 bg-pe-teal p-6 text-white print:text-black">
-          <UserAvatar alt="Ảnh đại diện" className="size-24 border-4 border-white" />
-          <div className="min-w-0 flex-1 basis-60">
-            <h2 className="text-2xl font-bold">{PROFILE.name}</h2>
-            <p>
-              Sinh ngày {dmy(PROFILE.birth)}. {PROFILE.school}.
-            </p>
-          </div>
-          <div className="text-center">
-            <p>Nhóm máu</p>
-            <p className="text-5xl leading-none font-bold">{PROFILE.blood}</p>
-          </div>
-        </div>
-        <div className="border-b-2 border-pe-coral bg-pe-danger-soft px-6 py-5">
-          <h3 className="font-semibold">Dị ứng thuốc</h3>
-          <p className="text-3xl leading-tight font-bold text-pe-danger">{PROFILE.allergies.join(", ")}</p>
-        </div>
-        <div className="grid gap-8 p-6 md:grid-cols-2">
-          <div className="space-y-5">
-            <div>
-              <h3 className="font-semibold">Bệnh nền</h3>
-              <p>{PROFILE.conditions.join(", ")}</p>
-            </div>
-            <div>
-              <h3 className="font-semibold">Thuốc đang dùng</h3>
-              <ul className="list-disc pl-5">
-                {using.map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold">Chỗ ở</h3>
-              <p>{PROFILE.address}</p>
-            </div>
-          </div>
-          <div>
-            <h3 className="font-semibold">Gọi theo thứ tự</h3>
-            <ul className="mt-2 grid gap-3">
-              {[{ name: "Cấp cứu", relation: "Toàn quốc", phone: "115" }, ...PROFILE.contacts].map((c, i) => (
-                <li key={c.phone}>
-                  <a
-                    href={`tel:${c.phone.replace(/\s/g, "")}`}
-                    className={`flex min-h-16 items-center gap-4 rounded-field px-4 py-2 ${i === 0 ? "bg-pe-danger text-white" : "bg-pe-teal-soft"}`}
-                  >
-                    <Phone aria-hidden className="size-6" strokeWidth={1.75} />
-                    <span className="flex-1">
-                      <strong className="block">{c.name}</strong>
-                      {c.relation}
-                    </span>
-                    <strong className="text-lg tabular-nums">{c.phone}</strong>
-                  </a>
-                </li>
+      <ResourceStatus {...profile} />
+      <ResourceStatus {...allergies} />
+      <ResourceStatus {...cabinet} />
+      {loaded && (
+        <Card className="space-y-3">
+          <h2 className="text-xl font-bold">{profile.data?.name}</h2>
+          <p>
+            Dị ứng đã ghi nhận: {allergies.data?.map((item) => item.ingredient).join(", ") || "Chưa khai báo"}
+          </p>
+          {profile.data?.allergyNote && (
+            <p className="whitespace-pre-wrap">Ghi chú dị ứng: {profile.data.allergyNote}</p>
+          )}
+          <p className="whitespace-pre-wrap">Bệnh nền: {profile.data?.conditions || "Chưa khai báo"}</p>
+          <p>Thuốc đang dùng: {names.join(", ") || "Chưa khai báo"}</p>
+        </Card>
+      )}
+      <Card className="no-print space-y-3">
+        <h2 className="font-bold">Dị ứng theo hoạt chất</h2>
+        <ul>
+          {allergies.data?.map((item) => (
+            <li key={item.ingredientId} className="flex items-center justify-between gap-3 py-1">
+              {item.ingredient}
+              {item.note ? ` · ${item.note}` : ""}
+              <button
+                className="btn btn-outline"
+                disabled={busy}
+                onClick={() => void change(item.ingredientId, true)}
+              >
+                Bỏ dị ứng
+              </button>
+            </li>
+          ))}
+        </ul>
+        <MedicinePicker
+          onSelect={(item) => {
+            setMedicineSlug(item.slug);
+            setIngredient("");
+          }}
+        />
+        <ResourceStatus {...medicine} />
+        {medicine.data?.ingredients.length === 0 && <p>Thuốc này chưa có hoạt chất trong danh mục.</p>}
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void change(ingredient);
+          }}
+        >
+          <Field label="Hoạt chất">
+            <select
+              aria-label="Hoạt chất"
+              className="field"
+              value={ingredient}
+              required
+              onChange={(e) => setIngredient(e.target.value)}
+            >
+              <option value="">Chọn hoạt chất từ thuốc đã tra</option>
+              {medicine.data?.ingredients.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
               ))}
-            </ul>
-          </div>
-        </div>
-      </article>
-      <div className="no-print mt-6">
-        <Notice>
-          Ở nước ngoài, số cấp cứu không phải 115. Hãy ghi thêm số cấp cứu của nước bạn đang sống lên thẻ đã
-          in.
-        </Notice>
-      </div>
+            </select>
+          </Field>
+          <Field label="Ghi chú">
+            <input className="field" value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <button className="btn btn-primary" disabled={busy || !ingredient}>
+            Lưu dị ứng
+          </button>
+        </form>
+        {error && (
+          <p role="alert" className="text-pe-danger">
+            {error}
+          </p>
+        )}
+      </Card>
     </div>
   );
 }

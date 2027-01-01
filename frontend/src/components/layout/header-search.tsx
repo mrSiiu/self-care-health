@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { RxBadge } from "@/components/ui";
 import { Bot, FileUp, Search } from "@/components/ui/icons";
 import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
-import { money, searchMedicines } from "@/lib/utils";
-import { PHARMACIES } from "@/mocks";
-import { useStore } from "@/store";
+import { money } from "@/lib/utils";
+
+import { apiListMedicines, type ApiMedicine } from "@/lib/api-client";
 
 export const POPULAR_KEYWORDS = [
   "Paracetamol",
@@ -27,8 +27,7 @@ export const POPULAR_KEYWORDS = [
  * - Khi bấm vào ô trống: mở nhanh 2 thao tác (Trợ lý hỏi đáp AI | Gửi đơn thuốc) + 8 từ khóa phổ biến
  * - Dòng từ khóa phổ biến gọn 1 hàng trên màn hình xl+
  */
-export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
-  const { visibleMedicines } = useStore();
+export function HeaderSearch() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -52,8 +51,21 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
   }, [focused]);
 
   const trimmed = query.trim();
-  const suggestions = trimmed ? searchMedicines(trimmed, visibleMedicines).slice(0, 5) : [];
-  const activeBranch = PHARMACIES.find((p) => p.id === activeBranchId) ?? PHARMACIES[0];
+  const [result, setResult] = useState<{ query: string; items: ApiMedicine[]; failed: boolean } | null>(null);
+  const matching = result?.query === trimmed ? result : null;
+  const suggestions = matching?.items ?? [];
+
+  useEffect(() => {
+    if (!focused || !trimmed) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void apiListMedicines({ q: trimmed }).then(
+        (page) => { if (active) setResult({ query: trimmed, items: page.items.slice(0, 5), failed: false }); },
+        () => { if (active) setResult({ query: trimmed, items: [], failed: true }); },
+      );
+    }, 180);
+    return () => { active = false; clearTimeout(timer); };
+  }, [focused, trimmed]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -201,13 +213,12 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
               </div>
 
               <p className="mt-3 border-t border-pe-border pt-2.5 text-center text-xs text-pe-muted">
-                Dữ liệu minh họa · Thuốc kê đơn cần đơn bác sĩ còn hạn &le; 5 ngày và nhận tại nhà thuốc.
+                Thuốc kê đơn cần đơn bác sĩ còn hạn &le; 5 ngày và nhận tại nhà thuốc.
               </p>
             </div>
           ) : suggestions.length > 0 ? (
             <ul className="divide-y divide-pe-border">
               {suggestions.map((med, idx) => {
-                const inStock = activeBranch.stock.includes(med.slug);
                 const highlighted = idx === activeIdx;
                 return (
                   <li
@@ -232,11 +243,10 @@ export function HeaderSearch({ activeBranchId }: { activeBranchId: string }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-pe-ink">{med.name}</span>
-                          <RxBadge rx={med.rx} />
+                          <RxBadge rx={med.prescription} />
                         </div>
                         <p className="mt-0.5 truncate text-xs text-pe-muted">
-                          {med.ingredients.join(", ")} · {med.pack}
-                          {inStock ? ` · Có sẵn tại ${activeBranch.name}` : ""}
+                          {[med.registrationNumber, med.packageSize].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       <span className="text-sm font-bold text-pe-teal tabular-nums">{money(med.price)}</span>

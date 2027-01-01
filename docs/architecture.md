@@ -15,10 +15,10 @@ flowchart LR
 
 | Phần | Trách nhiệm | Hiện trạng |
 | --- | --- | --- |
-| Frontend | Danh mục, chi tiết, giỏ, gửi đơn thuốc, theo dõi đơn, hộp thoại hỏi đáp | Chế độ API cho luồng nhà thuốc cốt lõi và chế độ demo cho dữ liệu minh họa |
+| Frontend | Danh mục, chi tiết, giỏ, gửi đơn thuốc, theo dõi đơn, hộp thoại hỏi đáp | Đọc và ghi qua API Spring Boot |
 | Backend | Xác thực, phân quyền, danh mục, tồn kho, đơn thuốc, checkout, phiên chat, chuyển dược sĩ | [API backend](backend-api.md) triển khai các luồng cốt lõi, API chăm sóc và quản trị |
 | AI | Xử lý đầu vào giới hạn, hỏi theo kịch bản, tóm tắt | FastAPI hỏi đáp theo kịch bản, không gọi LLM bên ngoài |
-| Infra | Mạng, cấu hình môi trường, volume, CI | Compose cho phát triển và demo |
+| Infra | Mạng, cấu hình môi trường, volume, CI | Compose cho phát triển |
 
 ## Modular monolith ở backend
 

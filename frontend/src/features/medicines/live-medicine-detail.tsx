@@ -70,11 +70,12 @@ export function LiveMedicineDetail({ slug }: { slug: string }) {
   const { medicine, ingredients } = detail;
 
   const model: OrderMedicineModel = {
-    source: "api",
+    id: medicine.id,
+    units: detail.units,
     slug: medicine.slug,
     name: medicine.name,
     rx: medicine.prescription,
-    price: Number(medicine.price),
+    price: medicine.price,
     pack: medicine.packageSize,
     dosageForm: medicine.dosageForm,
     registrationNumber: medicine.registrationNumber,
@@ -107,7 +108,7 @@ export function LiveMedicineDetail({ slug }: { slug: string }) {
       slug: m.slug,
       name: m.name,
       pack: m.packageSize,
-      price: Number(m.price),
+      price: m.price,
       rx: m.prescription,
     })),
   };

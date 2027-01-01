@@ -58,6 +58,8 @@ Sử dụng khóa cũ để gửi lại cùng nội dung. Đổi nội dung vớ
 
 | Phương thức | Đường dẫn | Nội dung |
 | --- | --- | --- |
+| GET | /me/cart/options/{medicineId} | Trả các dòng OTC đã duyệt của khách còn số lượng theo đơn vị cơ sở. |
+| POST | /me/orders/quote | Kiểm tra phiên bản, cách nhận, quyền mua và tồn cho các dòng đã chọn, trả tổng backend để người dùng xem trước. Chưa giữ tồn. |
 | GET | /me/cart | Trả `checkoutGroups`, `pendingPrescriptions` và `assistedOffers` của tài khoản đang đăng nhập. |
 | PUT | /me/cart/items/{lineId} | Chọn hoặc cập nhật dòng OTC đã duyệt. Gửi `prescriptionId`, `approvedVersion`, `branchId`, `receipt`, `payment`, `quantity` và tùy chọn `unitCode`. |
 | DELETE | /me/cart/items/{lineId} | Bỏ dòng khỏi giỏ của mình. |
@@ -84,6 +86,10 @@ Gọi `/handoff` với `{ "version": <phiên bản hiện tại>, "consent": tru
 | PUT, DELETE | /me/allergies/{ingredientId} | Thêm, sửa hoặc bỏ một dị ứng theo mã hoạt chất. PUT nhận `note`. |
 | GET, POST | /me/cabinet | GET trả danh sách và hoạt chất trùng. POST nhận `medicineId`, `remaining`, `expiresOn`, `status`. |
 | PUT, DELETE | /me/cabinet/{id} | Sửa số lượng, hạn dùng, trạng thái hoặc xóa mục của mình. |
+| GET, POST | /me/addresses | Danh sách địa chỉ giao hàng và tạo địa chỉ với `recipient`, `phone`, `address`. |
+| PUT, DELETE | /me/addresses/{id} | Cập nhật hoặc xóa địa chỉ thuộc tài khoản. |
+| GET, POST | /me/appointments | Danh sách lịch tái khám cá nhân và lưu `place`, `date`, `note`. |
+| DELETE | /me/appointments/{id} | Xóa lịch tái khám của mình. |
 | GET | /me/dashboard | Liều tiếp theo của đơn `DA_DUYET`, số đơn thuốc đang xử lý, số đơn đặt đang mở và số mục tủ thuốc đang dùng. |
 | POST | /me/prescriptions/{id}/schedule | Tạo lịch cho một dòng đã xác nhận, được duyệt số lượng lớn hơn 0, trong đơn `DA_DUYET`. Trả 409 kèm lý do nếu chưa đủ điều kiện. |
 | GET | /me/doses?from=YYYY-MM-DD&to=YYYY-MM-DD | Xem lịch theo ngày trong múi giờ đã lưu trên lịch. Chỉ trả liều của đơn `DA_DUYET`. Mỗi liều kèm `dosePerTime` và `usage`, có thể null. |
@@ -125,4 +131,4 @@ Trạng thái trong tủ thuốc gồm `DANG_DUNG`, `DU_TRU` và `DA_HET`. Danh 
 
 ## Phạm vi triển khai
 
-CSDL dùng migration V1–V11. Các màn hình cốt lõi có chế độ API. Các API chăm sóc và quản trị mới cần được gọi từ các màn hình tương ứng. OCR thật, email và thông báo định kỳ, thanh toán, kết nối đơn vị giao hàng và một số tiện ích mở rộng trong [thiết kế nghiệp vụ](thiet-ke.md) còn ở giai đoạn thiết kế. Backend đã có API đọc ảnh đơn, còn mô hình đọc chưa có trong `ai/`, nên hiện `/read` trả `KHONG_DOC_DUOC`.
+CSDL dùng migration V1–V12. Giao diện dùng API Spring Boot cho cửa hàng, hồ sơ khách, dược sĩ, bác sĩ và quản trị. Đọc ảnh trả `KHONG_DOC_DUOC` khi chưa cấu hình dịch vụ OCR. Phát hành hóa đơn cần gateway thực tế. Thông báo định kỳ, thu tiền tự động và kết nối giao vận còn ở giai đoạn thiết kế.

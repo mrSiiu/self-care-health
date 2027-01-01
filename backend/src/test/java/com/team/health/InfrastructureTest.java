@@ -21,12 +21,12 @@ class InfrastructureTest extends DatabaseIntegrationTest {
   @Autowired MeterRegistry meters;
 
   @Test
-  @DisplayName("Migrations V1 through V11 succeed on empty PostgreSQL 16 and create 42 tables")
+  @DisplayName("Migrations V1 through V12 succeed on empty PostgreSQL 16 and create 44 tables")
   void migrationsCreateExpectedTables() {
     assertThat(db.queryForObject("SHOW server_version", String.class)).startsWith("16");
     assertThat(db.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+        .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     List<String> tables = db.queryForList(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'",
         String.class);
@@ -42,8 +42,9 @@ class InfrastructureTest extends DatabaseIntegrationTest {
         "phan_anh_thuoc", "loi_dan", "the_khan_cap", "mo_hinh_ai", "cau_hinh", "phien_hoi_dap",
         "don_vi_ban", "dong_gio_thuoc", "su_kien_mua_thuoc", "de_xuat_giu_thuoc",
         "quyen_chi_nhanh", "lien_he_da_xac_minh", "dong_y_ho_tro_chi_nhanh", "thu_tien_dat_thuoc",
-        "chuyen_lo_noi_bo", "de_xuat_dat_ho", "dong_de_xuat_dat_ho", "hoa_don_dien_tu")
-        .hasSize(42);
+        "chuyen_lo_noi_bo", "de_xuat_dat_ho", "dong_de_xuat_dat_ho", "hoa_don_dien_tu",
+        "dia_chi_giao_hang", "lich_tai_kham_ca_nhan")
+        .hasSize(44);
   }
 
   @Test

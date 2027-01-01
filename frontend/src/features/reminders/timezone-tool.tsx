@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CITIES } from "@/mocks";
+const ZONES = Intl.supportedValuesOf("timeZone");
 import { useNow } from "@/lib/use-now";
 import { convertTime, dayShiftLabel } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export function TimezoneTool() {
   const vn = now && time ? convertTime(time, tz, VN, now) : null;
   const clock = (zone: string) =>
     now ? now.toLocaleTimeString("vi-VN", { timeZone: zone, hour: "2-digit", minute: "2-digit" }) : "--:--";
-  const city = CITIES.find((c) => c.tz === tz)!.label;
+  const city = tz.replaceAll("_", " ");
 
   return (
     <div className="rounded-card bg-white p-6 text-pe-ink shadow-card sm:p-8">
@@ -24,9 +24,9 @@ export function TimezoneTool() {
         <label>
           <span className="mb-1.5 block font-medium">Bạn đang ở</span>
           <select className="field" value={tz} onChange={(e) => setTz(e.target.value)}>
-            {CITIES.filter((c) => c.tz !== VN).map((c) => (
-              <option key={c.tz} value={c.tz}>
-                {c.label}
+            {ZONES.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replaceAll("_", " ")}
               </option>
             ))}
           </select>

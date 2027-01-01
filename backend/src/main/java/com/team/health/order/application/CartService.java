@@ -39,6 +39,10 @@ public class CartService {
     return new Snapshot(groups, cart.pending(owner), cart.offers(owner));
   }
 
+  public List<OfferLine> otcOptions(UUID owner, UUID medicine) {
+    return cart.otcOptions(owner, medicine);
+  }
+
   @Transactional
   public void select(UUID owner, UUID line, Selection input) {
     orders.lockBuyer(owner).orElseThrow(() -> missing());

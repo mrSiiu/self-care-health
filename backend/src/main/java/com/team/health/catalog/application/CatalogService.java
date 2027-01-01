@@ -35,7 +35,7 @@ public class CatalogService {
 
   public record Medicine(UUID id, String name, String slug, String registrationNumber, String dosageForm,
                   String packageSize, boolean prescription, BigDecimal price) {}
-  public record Ingredient(String name, String strength) {}
+  public record Ingredient(UUID id, String name, String strength) {}
   public record Detail(Medicine medicine, List<Ingredient> ingredients, List<SaleUnit> units) {}
   public record SaleUnit(String code, String name, int factor, BigDecimal price) {}
   public record Page(List<Medicine> items, int page, boolean hasNext) {}

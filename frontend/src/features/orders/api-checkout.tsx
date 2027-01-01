@@ -1,715 +1,457 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { SafeImage } from "@/components/media/safe-image";
-import { Badge, Card, Empty, Field, Notice } from "@/components/ui";
-import {
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  FileCheck2,
-  MapPin,
-  Minus,
-  Package,
-  Plus,
-  RotateCcw,
-  ShieldCheck,
-  Store,
-} from "@/components/ui/icons";
-import { packshotForMedicine } from "@/features/medicines/packshot";
+import { useCallback, useRef, useState } from "react";
+import { ResourceStatus } from "@/components/layout/resource-status";
+import { Card, Field, PageHeader } from "@/components/ui";
 import {
   ApiError,
+  apiAcceptAssistedOrder,
   apiCreateOrder,
-  apiGetMyPrescription,
+  apiErrorMessage,
+  apiListAddresses,
+  apiListAssistedOrders,
   apiListBranches,
-  apiListMyPrescriptions,
-  type ApiBranch,
+  apiQuoteOrder,
+  apiRemoveCartLine,
+  apiSelectCartLine,
+  type ApiCartGroup,
+  type ApiCartOffer,
+  type ApiOrderRequest,
   type ApiOrderView,
-  type ApiPrescriptionListEntry,
-  type ApiPrescriptionView,
-  type BackendPayment,
-  type BackendReceipt,
 } from "@/lib/api-client";
-import { cx, money } from "@/lib/utils";
-
-function makeUuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
-
-function ApiCheckoutSteps({ stage }: { stage: 1 | 2 | 3 }) {
-  const steps: { id: 1 | 2 | 3; label: string }[] = [
-    { id: 1, label: "Chọn đơn đã duyệt" },
-    { id: 2, label: "Chi nhánh & thanh toán" },
-    { id: 3, label: "Hoàn tất" },
-  ];
-  return (
-    <ol className="grid gap-2 rounded-card border border-pe-border bg-white p-3 shadow-card sm:grid-cols-3">
-      {steps.map((s) => {
-        const done = stage > s.id;
-        const active = stage === s.id;
-        return (
-          <li
-            key={s.id}
-            className={cx(
-              "flex items-center gap-2.5 rounded-field px-3 py-2 text-xs font-semibold sm:text-sm",
-              active
-                ? "bg-pe-teal-soft text-pe-teal"
-                : done
-                  ? "bg-pe-surface text-pe-teal-dark"
-                  : "text-pe-muted",
-            )}
-          >
-            <span
-              className={cx(
-                "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold",
-                active || done
-                  ? "bg-pe-teal text-white"
-                  : "border border-pe-border bg-pe-surface text-pe-muted",
-              )}
-            >
-              {done ? <Check aria-hidden className="size-3.5" /> : s.id}
-            </span>
-            <span>{s.label}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+import { useApiResource } from "@/lib/use-api-resource";
+import { money } from "@/lib/utils";
+import { useStore } from "@/store";
 
 export function ApiCheckout({
   token,
-  initialPrescriptionId = "",
+  initialPrescriptionId,
 }: {
   token: string;
-  initialPrescriptionId?: string;
+  initialPrescriptionId: string;
 }) {
-  const [approvedList, setApprovedList] = useState<ApiPrescriptionListEntry[]>([]);
-  const [branches, setBranches] = useState<ApiBranch[]>([]);
-  const [selectedRxId, setSelectedRxId] = useState(initialPrescriptionId);
-  const [rxDetail, setRxDetail] = useState<ApiPrescriptionView | null>(null);
-  const [branchId, setBranchId] = useState("");
-  const [receipt, setReceipt] = useState<BackendReceipt>("TAI_QUAY");
-  const [payment, setPayment] = useState<BackendPayment>("TAI_QUAY");
-  const [address, setAddress] = useState("");
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [orderResult, setOrderResult] = useState<ApiOrderView | null>(null);
+  const { cart } = useStore();
+  const branches = useApiResource(apiListBranches);
+  const loadAssisted = useCallback(() => apiListAssistedOrders(token), [token]);
+  const assisted = useApiResource(loadAssisted);
+  const [completed, setCompleted] = useState<ApiOrderView | null>(null);
+  const [assistedError, setAssistedError] = useState("");
+  const [accepting, setAccepting] = useState("");
+  const names = new Map(branches.data?.map((branch) => [branch.id, branch.name]));
+  const groupedOffers = new Map<string, ApiCartOffer[]>();
+  for (const offer of cart.data?.assistedOffers ?? []) {
+    const group = groupedOffers.get(offer.prescriptionId) ?? [];
+    group.push(offer);
+    groupedOffers.set(offer.prescriptionId, group);
+  }
+  const offers = [...groupedOffers.entries()].sort(
+    ([left], [right]) => Number(right === initialPrescriptionId) - Number(left === initialPrescriptionId),
+  );
 
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  // Khóa chống đặt trùng giữ nguyên nếu cùng một payload được gửi lại
-  const idemRef = useRef<{ signature: string; key: string } | null>(null);
-
-  const loadMeta = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [rxList, brList] = await Promise.all([apiListMyPrescriptions(token, 0), apiListBranches()]);
-      const approved = rxList.filter((r) => r.status === "DA_DUYET");
-      setApprovedList(approved);
-      setBranches(brList);
-      setBranchId((prev) => prev || brList[0]?.id || "");
-      setSelectedRxId((prev) => {
-        if (prev && approved.some((x) => x.id === prev)) return prev;
-        return approved[0]?.id ?? "";
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không tải được dữ liệu đặt thuốc.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([apiListMyPrescriptions(token, 0), apiListBranches()])
-      .then(([rxList, brList]) => {
-        if (!active) return;
-        const approved = rxList.filter((r) => r.status === "DA_DUYET");
-        setApprovedList(approved);
-        setBranches(brList);
-        setBranchId((prev) => prev || brList[0]?.id || "");
-        setSelectedRxId((prev) => {
-          if (prev && approved.some((x) => x.id === prev)) return prev;
-          return approved[0]?.id ?? "";
-        });
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setError(err instanceof ApiError ? err.message : "Không tải được dữ liệu đặt thuốc.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [token]);
-
-  useEffect(() => {
-    if (!selectedRxId) return;
-    let active = true;
-    apiGetMyPrescription(token, selectedRxId)
-      .then((view) => {
-        if (!active) return;
-        setRxDetail(view);
-        const initQty: Record<string, number> = {};
-        for (const line of view.items) {
-          if (line.approvedQuantity > 0 && line.medicineId) {
-            initQty[line.id] = line.approvedQuantity;
-          }
-        }
-        setQuantities(initQty);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setRxDetail(null);
-        setError(err instanceof Error ? err.message : "Không tải được chi tiết đơn đã duyệt.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, selectedRxId]);
-
-  const totalSelectedUnits = Object.values(quantities).reduce((sum, q) => sum + (q > 0 ? q : 0), 0);
-  const lineNameById = new Map((rxDetail?.items ?? []).map((l) => [l.id, l.name]));
-
-  async function submitOrder() {
-    if (!rxDetail || !branchId) return;
-    const items = Object.entries(quantities)
-      .filter(([, qty]) => qty > 0)
-      .map(([lineId, quantity]) => ({ lineId, quantity }));
-    if (!items.length) {
-      return setError("Chọn ít nhất một dòng thuốc có số lượng lớn hơn 0.");
-    }
-    if (receipt === "GIAO_HANG" && !address.trim()) {
-      return setError("Vui lòng nhập địa chỉ giao hàng.");
-    }
-
-    const payload = {
-      prescriptionId: rxDetail.id,
-      branchId,
-      receipt,
-      payment,
-      ...(receipt === "GIAO_HANG" ? { address: address.trim() } : {}),
-      items,
-    };
-    const signature = JSON.stringify(payload);
-    if (!idemRef.current || idemRef.current.signature !== signature) {
-      idemRef.current = { signature, key: makeUuid() };
-    }
-
-    setBusy(true);
-    setError("");
-    try {
-      const created = await apiCreateOrder(token, idemRef.current.key, payload);
-      setOrderResult(created);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chưa đặt được đơn thuốc.");
-    } finally {
-      setBusy(false);
-    }
+  function complete(order: ApiOrderView) {
+    setCompleted(order);
+    cart.reload();
+    assisted.reload();
   }
 
-  if (orderResult) {
-    const steps =
-      orderResult.receipt === "GIAO_HANG"
-        ? ["Mới", "Đang chuẩn bị", "Đang giao", "Hoàn tất"]
-        : ["Mới", "Đang chuẩn bị", "Sẵn sàng", "Hoàn tất"];
-    const stepIdx =
-      orderResult.status === "HOAN_TAT"
-        ? 3
-        : orderResult.status === "SAN_SANG" || orderResult.status === "DANG_GIAO"
-          ? 2
-          : orderResult.status === "DANG_CHUAN_BI"
-            ? 1
-            : 0;
-    return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Xác nhận đặt thuốc</h1>
-          <Badge tone="teal">Kết nối API</Badge>
-        </div>
-
-        <ApiCheckoutSteps stage={3} />
-
-        <Card className="mx-auto max-w-3xl space-y-6 p-6 sm:p-8">
-          <div className="flex items-center gap-4">
-            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-pe-teal-soft text-pe-teal">
-              <CheckCircle2 aria-hidden className="size-8" />
-            </span>
-            <div>
-              <h2 className="text-2xl font-bold text-pe-ink">Đã ghi nhận đơn đặt thuốc</h2>
-              <p className="text-sm text-pe-muted">
-                Mã đơn: <code>{orderResult.id}</code> · Trạng thái:{" "}
-                <strong>{orderResult.status}</strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2 rounded-xl border border-pe-border bg-pe-surface/60 px-4 py-3 text-center text-xs">
-            {steps.map((label, idx) => (
-              <div key={label} className="flex flex-col items-center gap-1">
-                <span
-                  className={cx(
-                    "grid size-5 place-items-center rounded-full font-bold",
-                    idx <= stepIdx
-                      ? "bg-pe-teal text-white"
-                      : "border border-pe-border bg-white text-pe-muted",
-                  )}
-                >
-                  {idx <= stepIdx ? <Check aria-hidden className="size-3" /> : idx + 1}
-                </span>
-                <span className={idx <= stepIdx ? "font-semibold text-pe-teal-dark" : "text-pe-muted"}>
-                  {label}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="overflow-hidden rounded-xl border border-pe-border">
-            <div className="bg-pe-surface px-4 py-2.5 text-xs font-bold tracking-wider text-pe-muted uppercase">
-              Chi tiết dòng thuốc
-            </div>
-            <ul className="divide-y divide-pe-border px-4 text-sm">
-              {orderResult.items.map((line) => (
-                <li key={line.lineId} className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <p className="font-semibold text-pe-ink">
-                      {lineNameById.get(line.lineId) ?? `Dòng ${line.lineId.slice(0, 8)}`}
-                    </p>
-                    <p className="text-xs text-pe-muted tabular-nums">
-                      {line.quantity} × {money(Number(line.unitPrice))}
-                    </p>
-                  </div>
-                  <strong className="text-pe-ink tabular-nums">
-                    {money(line.quantity * Number(line.unitPrice))}
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <dl className="divide-y divide-pe-border rounded-xl border border-pe-border text-sm">
-            <div className="flex justify-between gap-4 px-4 py-3">
-              <dt className="text-pe-muted">Hình thức nhận</dt>
-              <dd className="font-semibold text-pe-ink">
-                {orderResult.receipt === "TAI_QUAY" ? "Nhận tại quầy" : "Giao hàng"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 px-4 py-3">
-              <dt className="text-pe-muted">Phương thức thanh toán</dt>
-              <dd className="font-semibold text-pe-ink">
-                {orderResult.payment === "TAI_QUAY"
-                  ? "Thanh toán tại quầy"
-                  : "ONLINE (chưa có cổng thu tiền)"}
-              </dd>
-            </div>
-            {orderResult.address && (
-              <div className="flex justify-between gap-4 px-4 py-3">
-                <dt className="text-pe-muted">Địa chỉ giao</dt>
-                <dd className="text-right font-medium text-pe-ink">{orderResult.address}</dd>
-              </div>
-            )}
-            <div className="flex items-baseline justify-between gap-4 bg-pe-teal-soft/60 px-4 py-3.5">
-              <dt className="font-bold text-pe-teal-dark">Tổng tiền (backend tính)</dt>
-              <dd className="text-2xl font-bold text-pe-teal tabular-nums">
-                {money(Number(orderResult.total))}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/orders"
-              className="btn btn-primary h-11 rounded-full px-6 text-sm font-bold"
-            >
-              Xem đơn của tôi <ArrowRight aria-hidden className="size-4" />
-            </Link>
-            <button
-              type="button"
-              className="btn btn-outline h-11 rounded-full px-5 text-sm font-bold"
-              onClick={() => {
-                setOrderResult(null);
-                idemRef.current = null;
-              }}
-            >
-              Đặt thêm đơn khác
-            </button>
-          </div>
-        </Card>
-      </div>
-    );
+  async function accept(id: string) {
+    setAccepting(id);
+    setAssistedError("");
+    try {
+      complete(await apiAcceptAssistedOrder(token, id, { receipt: "TAI_QUAY", payment: "TAI_QUAY" }));
+    } catch (failure) {
+      setAssistedError(apiErrorMessage(failure));
+    } finally {
+      setAccepting("");
+    }
   }
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <nav aria-label="Đường dẫn trang" className="mb-1.5 flex items-center gap-1.5 text-sm text-pe-muted">
-            <Link href="/" className="hover:text-pe-teal">
-              Trang chủ
-            </Link>
-            <ChevronRight aria-hidden className="size-3.5 text-pe-subtle" />
-            <span className="font-semibold text-pe-teal">Giỏ hàng &amp; Đặt thuốc</span>
-          </nav>
-          <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Đặt thuốc từ đơn đã duyệt</h1>
-        </div>
-        <Badge tone="teal">Kết nối API</Badge>
-      </div>
-
-      <ApiCheckoutSteps stage={approvedList.length > 0 ? 2 : 1} />
-
-      {error && (
-        <Notice tone="danger" title="Chưa đặt được đơn">
-          {error}
-        </Notice>
+      <PageHeader title="Giỏ hàng và giữ thuốc" />
+      {completed && (
+        <Card role="status">
+          <strong>Đã ghi nhận đơn {completed.id}</strong>
+          <p>Tổng tiền {money(completed.total)}</p>
+          <Link className="link" href="/orders">
+            Theo dõi đơn đặt
+          </Link>
+        </Card>
       )}
-
-      {loading ? (
-        <Card className="py-10 text-center text-pe-muted">Đang tải đơn đã duyệt và chi nhánh...</Card>
-      ) : !approvedList.length ? (
-        <Empty title="Chưa có đơn nào đã được dược sĩ duyệt">
-          <p>Mọi lượt đặt thuốc đều phải trỏ về một đơn bác sĩ hoặc phiếu tư vấn đã duyệt (luật L1).</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <Link href="/submit-prescription" className="btn btn-primary rounded-full px-6">
-              Gửi đơn thuốc
-            </Link>
-            <Link href="/prescriptions" className="btn btn-outline rounded-full px-5">
-              Xem ví đơn thuốc
-            </Link>
-          </div>
-        </Empty>
-      ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-5 min-w-0">
-            {/* 1. Chọn đơn đã duyệt dạng thẻ */}
-            <Card className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-pe-ink">1. Chọn đơn thuốc đã duyệt</h2>
-                  <p className="text-xs text-pe-muted">
-                    Mỗi đơn đặt hàng trỏ về đúng một đơn bác sĩ hoặc phiếu dược sĩ đã duyệt.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Tải lại danh sách"
-                  onClick={() => void loadMeta()}
-                  className="grid size-9 shrink-0 place-items-center rounded-full border border-pe-border hover:bg-pe-teal-soft"
-                >
-                  <RotateCcw aria-hidden className="size-4" />
-                </button>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                {approvedList.map((r) => {
-                  const active = selectedRxId === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedRxId(r.id)}
-                      className={cx(
-                        "relative flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all",
-                        active
-                          ? "border-2 border-pe-teal bg-pe-teal-soft/45"
-                          : "border-pe-border bg-white hover:border-pe-teal/50",
-                      )}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden
-                          className="absolute top-0 right-0 grid size-5 place-items-center rounded-tr-[10px] rounded-bl-lg bg-pe-teal text-white"
-                        >
-                          <Check className="size-3" />
-                        </span>
-                      )}
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-pe-teal-soft text-pe-teal">
-                        <FileCheck2 aria-hidden className="size-4.5" />
-                      </span>
-                      <span className="min-w-0 pr-5">
-                        <span className="block text-sm font-bold text-pe-ink">
-                          {r.type === "PHIEU_DUOC_SI" ? "Phiếu dược sĩ" : "Đơn bác sĩ"} ·{" "}
-                          {r.id.slice(0, 8)}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-pe-muted">
-                          Phiên bản v{r.version} · {new Date(r.createdAt).toLocaleDateString("vi-VN")}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-
-            {/* 2. Danh sách dòng thuốc kèm ảnh thật */}
-            {rxDetail && (
-              <Card className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-pe-ink">2. Dòng thuốc được phép đặt</h2>
-                  <span className="text-xs text-pe-muted">
-                    Ngày kê: <strong>{rxDetail.prescribedDate ?? "Không ghi"}</strong>
-                  </span>
-                </div>
-                <ul className="divide-y divide-pe-border overflow-hidden rounded-xl border border-pe-border">
-                  {rxDetail.items.map((line) => {
-                    const eligible = line.approvedQuantity > 0 && !!line.medicineId;
-                    const currentQty = quantities[line.id] ?? 0;
-                    return (
-                      <li key={line.id} className="flex flex-wrap items-center gap-4 p-4 text-sm">
-                        <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-pe-border/70 bg-pe-surface">
-                          <SafeImage
-                            src={packshotForMedicine(
-                              rxDetail.type === "DON_BAC_SI" ? "Thuốc kê đơn" : null,
-                              rxDetail.type === "DON_BAC_SI",
-                              line.name,
-                            )}
-                            alt={line.name}
-                            bleed
-                            className="h-full w-full"
-                            imgClassName="object-cover"
-                            sizes="64px"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 basis-44">
-                          <p className="font-bold text-pe-ink">{line.name}</p>
-                          <p className="mt-0.5 text-xs text-pe-muted">
-                            {line.usage || "Dùng theo đơn bác sĩ"}
-                          </p>
-                          <span className="mt-1.5 inline-block rounded bg-pe-teal-soft px-2 py-0.5 text-xs font-semibold text-pe-teal">
-                            Duyệt tối đa: {line.approvedQuantity}
-                          </span>
-                        </div>
-                        {eligible ? (
-                          <div className="inline-flex items-center rounded-full border border-pe-border-strong bg-white">
-                            <button
-                              type="button"
-                              aria-label={`Bớt ${line.name}`}
-                              disabled={currentQty <= 0}
-                              onClick={() =>
-                                setQuantities((prev) => ({
-                                  ...prev,
-                                  [line.id]: Math.max(0, currentQty - 1),
-                                }))
-                              }
-                              className="grid size-9 place-items-center rounded-l-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
-                            >
-                              <Minus aria-hidden className="size-3.5" />
-                            </button>
-                            <span className="w-9 text-center text-sm font-bold text-pe-ink tabular-nums">
-                              {currentQty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Thêm ${line.name}`}
-                              disabled={currentQty >= line.approvedQuantity}
-                              onClick={() =>
-                                setQuantities((prev) => ({
-                                  ...prev,
-                                  [line.id]: Math.min(line.approvedQuantity, currentQty + 1),
-                                }))
-                              }
-                              className="grid size-9 place-items-center rounded-r-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
-                            >
-                              <Plus aria-hidden className="size-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <Badge tone="gray">Không khả dụng</Badge>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+      <ResourceStatus {...cart} />
+      <ResourceStatus {...branches} />
+      {cart.data && (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">Giỏ mua hàng</h2>
+            {!cart.data.checkoutGroups.length && (
+              <p>
+                Giỏ đang trống. Chọn thuốc đã được duyệt từ{" "}
+                <Link className="link" href="/medicines">
+                  danh mục thuốc
+                </Link>
+                .
+              </p>
+            )}
+            {cart.data.checkoutGroups.map((group) => (
+              <OtcGroup
+                key={JSON.stringify(group.key)}
+                group={group}
+                token={token}
+                branch={names.get(group.key.branchId) ?? group.key.branchId}
+                onChanged={cart.reload}
+                onComplete={complete}
+              />
+            ))}
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">Đơn thuốc đang xử lý</h2>
+            {!cart.data.pendingPrescriptions.length && <p>Không có đơn thuốc đang xử lý.</p>}
+            {cart.data.pendingPrescriptions.map((rx) => (
+              <Card key={rx.prescriptionId} className="flex flex-wrap justify-between gap-2">
+                <span>
+                  {rx.status === "CHO_DUYET"
+                    ? "Đang chờ dược sĩ duyệt"
+                    : rx.status === "DANG_DOC"
+                      ? "Đang đọc"
+                      : "Chờ bạn xác nhận"}{" "}
+                  · {rx.prescriptionId.slice(0, 8)}
+                </span>
+                <Link className="link" href="/prescriptions">
+                  Xem đơn thuốc
+                </Link>
               </Card>
-            )}
-
-            {/* 3. Chọn chi nhánh dạng thẻ */}
-            <Card className="space-y-4">
-              <h2 className="text-base font-bold text-pe-ink">3. Chọn chi nhánh giữ / xuất kho</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {branches.map((b) => {
-                  const active = branchId === b.id;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setBranchId(b.id)}
-                      className={cx(
-                        "relative flex flex-col gap-1 rounded-xl border p-3.5 text-left transition-all",
-                        active
-                          ? "border-2 border-pe-teal bg-pe-teal-soft/45"
-                          : "border-pe-border bg-white hover:border-pe-teal/50",
-                      )}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden
-                          className="absolute top-0 right-0 grid size-5 place-items-center rounded-tr-[10px] rounded-bl-lg bg-pe-teal text-white"
-                        >
-                          <Check className="size-3" />
-                        </span>
-                      )}
-                      <span className="pr-5 text-sm font-bold text-pe-ink">{b.name}</span>
-                      {b.address && (
-                        <span className="flex items-start gap-1.5 text-xs text-pe-muted">
-                          <MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0 text-pe-teal" />
-                          <span>{b.address}</span>
-                        </span>
-                      )}
-                      {b.hours && (
-                        <span className="flex items-center gap-1.5 text-xs text-pe-muted">
-                          <Clock aria-hidden className="size-3.5 shrink-0 text-pe-teal" />
-                          <span>{b.hours}</span>
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          </div>
-
-          <aside className="space-y-4 rounded-card border border-pe-border bg-white p-5 shadow-elevated lg:sticky lg:top-32">
-            <h2 className="border-b border-pe-border pb-3 text-base font-bold text-pe-ink">
-              Hình thức nhận &amp; thanh toán
-            </h2>
-
-            {/* Nút chọn cách nhận dạng thẻ */}
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  ["TAI_QUAY", "Nhận tại quầy", Store],
-                  ["GIAO_HANG", "Giao tận nơi", Package],
-                ] as const
-              ).map(([val, label, Icon]) => {
-                const active = receipt === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setReceipt(val)}
-                    className={cx(
-                      "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-colors",
-                      active
-                        ? "border-2 border-pe-teal bg-pe-teal-soft/50 text-pe-teal"
-                        : "border-pe-border bg-white text-pe-ink hover:border-pe-teal/50",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-4.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {receipt === "GIAO_HANG" && (
-              <Field label="Địa chỉ giao hàng">
-                <input
-                  className="field"
-                  maxLength={255}
-                  placeholder="Số nhà, đường, phường/xã..."
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+            ))}
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">Giữ thuốc kê đơn tại quầy</h2>
+            {!offers.length && <p>Chưa có thuốc kê đơn đủ điều kiện giữ tại quầy.</p>}
+            {branches.data &&
+              offers.map(([id, lines]) => (
+                <PickupGroup
+                  key={`${id}-${lines[0].approvedVersion}`}
+                  token={token}
+                  lines={lines}
+                  branches={branches.data!}
+                  onComplete={complete}
                 />
-              </Field>
-            )}
-
-            {/* Chọn thanh toán dạng thẻ radio */}
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-pe-ink">Phương thức thanh toán</p>
-              {(
-                [
-                  {
-                    val: "TAI_QUAY" as const,
-                    title: "Thanh toán tại quầy (TAI_QUAY)",
-                    desc: "Nhận và trả tiền trực tiếp tại nhà thuốc.",
-                  },
-                  {
-                    val: "ONLINE" as const,
-                    title: "ONLINE (bản ghi yêu cầu)",
-                    desc: "Chưa có cổng thu tiền trong backend hiện tại.",
-                  },
-                ]
-              ).map((opt) => {
-                const active = payment === opt.val;
-                return (
-                  <button
-                    key={opt.val}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setPayment(opt.val)}
-                    className={cx(
-                      "flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
-                      active
-                        ? "border-2 border-pe-teal bg-pe-teal-soft/45"
-                        : "border-pe-border bg-white hover:border-pe-teal/50",
-                    )}
-                  >
-                    <span
-                      className={cx(
-                        "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border",
-                        active
-                          ? "border-pe-teal bg-pe-teal text-white"
-                          : "border-pe-border-strong bg-white",
-                      )}
-                    >
-                      {active && <Check aria-hidden className="size-2.5" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-bold text-pe-ink">{opt.title}</span>
-                      <span className="block text-xs text-pe-muted">{opt.desc}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-2 border-t border-pe-border pt-3 text-sm">
-              <div className="flex justify-between text-pe-muted">
-                <span>Tổng số lượng chọn</span>
-                <strong className="text-pe-ink tabular-nums">{totalSelectedUnits}</strong>
-              </div>
-              <div className="flex justify-between text-pe-muted">
-                <span>Giá &amp; tổng tiền</span>
-                <span className="text-xs font-semibold text-pe-teal">Backend tính khi xác nhận</span>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2 rounded-xl bg-pe-amber-soft/70 p-3 text-xs text-pe-amber">
-              <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Thuốc kê đơn cần đơn bác sĩ còn hạn 5 ngày và chỉ nhận &amp; trả tại quầy (luật L2).
-              </span>
-            </div>
-
-            <button
-              type="button"
-              disabled={busy || !rxDetail || !branchId}
-              onClick={() => void submitOrder()}
-              className="btn btn-primary h-12 w-full justify-center rounded-full text-[15px] font-bold"
-            >
-              {busy ? "Đang xác nhận đơn..." : "Xác nhận đặt thuốc"}
-            </button>
-          </aside>
-        </div>
+              ))}
+          </section>
+        </>
       )}
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold">Đề xuất từ chi nhánh</h2>
+        <ResourceStatus {...assisted} />
+        {assistedError && (
+          <p role="alert" className="text-pe-danger">
+            {assistedError}
+          </p>
+        )}
+        {assisted.data?.length === 0 && <p>Chưa có đề xuất từ chi nhánh.</p>}
+        {assisted.data?.map((proposal) => (
+          <Card key={proposal.id}>
+            <p>
+              {names.get(proposal.branchId) ?? proposal.branchId} · {money(proposal.quotedTotal)} ·{" "}
+              {proposal.status}
+            </p>
+            <p>Tạo lúc {new Date(proposal.createdAt).toLocaleString("vi-VN")}</p>
+            {proposal.status === "AVAILABLE" && (
+              <button
+                className="btn btn-primary mt-2"
+                disabled={!!accepting}
+                onClick={() => void accept(proposal.id)}
+              >
+                Xác nhận nhận tại quầy
+              </button>
+            )}
+          </Card>
+        ))}
+      </section>
     </div>
   );
+}
+
+function OtcGroup({
+  group,
+  token,
+  branch,
+  onChanged,
+  onComplete,
+}: {
+  group: ApiCartGroup;
+  token: string;
+  branch: string;
+  onChanged: () => void;
+  onComplete: (order: ApiOrderView) => void;
+}) {
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { key, lines, total } = group;
+  const checkout = useCheckout(token, onComplete);
+  const delivery = key.receipt === "GIAO_HANG";
+  const loadAddresses = useCallback(() => apiListAddresses(token), [token]);
+  const addresses = useApiResource(delivery ? loadAddresses : null);
+  const eligible = lines.filter((line) => line.eligible);
+  async function change(id: string, quantity: number, unitCode: string | null) {
+    setBusy(true);
+    setError("");
+    try {
+      if (quantity > 0) await apiSelectCartLine(token, id, { ...key, quantity, unitCode });
+      else await apiRemoveCartLine(token, id);
+      onChanged();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="space-y-3">
+      <h3 className="font-bold">
+        {branch} · {delivery ? "Giao hàng" : "Nhận tại quầy"}
+      </h3>
+      <ul className="divide-y divide-pe-border">
+        {lines.map((line) => (
+          <li key={line.lineId} className="flex flex-wrap items-center gap-2 py-2">
+            <div className="flex-1">
+              <strong>{line.name}</strong> × {line.quantity} {line.unitCode}
+              <p>
+                {line.eligible && line.unitPrice !== null
+                  ? money(line.unitPrice)
+                  : "Cần xem lại giá, tồn hoặc quyền mua"}
+              </p>
+            </div>
+            <button
+              aria-label={`Giảm số lượng ${line.name}`}
+              className="btn btn-outline"
+              disabled={busy || checkout.busy || line.quantity < 2}
+              onClick={() => void change(line.lineId, line.quantity - 1, line.unitCode)}
+            >
+              −
+            </button>
+            <button
+              aria-label={`Tăng số lượng ${line.name}`}
+              className="btn btn-outline"
+              disabled={busy || checkout.busy || !line.eligible}
+              onClick={() => void change(line.lineId, line.quantity + 1, line.unitCode)}
+            >
+              +
+            </button>
+            <button
+              className="btn btn-outline"
+              disabled={busy || checkout.busy}
+              onClick={() => void change(line.lineId, 0, null)}
+            >
+              Bỏ dòng
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void checkout.place(
+            {
+              ...key,
+              expectedTotal: total,
+              ...(delivery ? { address: address.trim() } : {}),
+              items: eligible.map((line) => ({
+                lineId: line.lineId,
+                quantity: line.quantity,
+                unitCode: line.unitCode,
+              })),
+            },
+            onChanged,
+          );
+        }}
+      >
+        {delivery && addresses.data && addresses.data.length > 0 && (
+          <Field label="Dùng địa chỉ đã lưu">
+            <select
+              className="field"
+              value=""
+              onChange={(event) => {
+                const entry = addresses.data?.find((item) => item.id === event.target.value);
+                if (entry) setAddress(entry.address);
+              }}
+            >
+              <option value="">Chọn địa chỉ</option>
+              {addresses.data.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.recipient} · {entry.address}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {delivery && (
+          <Field label="Địa chỉ giao hàng">
+            <input
+              className="field"
+              maxLength={255}
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </Field>
+        )}
+        {delivery && <p>Đơn giao hàng được ghi nhận với phương thức trực tuyến. Chưa có cổng thu tiền.</p>}
+        <p className="font-semibold">Tổng lượt đặt {money(total)}</p>
+        <button
+          className="btn btn-primary"
+          disabled={busy || checkout.busy || !eligible.length || eligible.length !== lines.length}
+        >
+          Xác nhận đặt thuốc
+        </button>
+      </form>
+      {(error || checkout.error) && (
+        <p role="alert" className="text-pe-danger">
+          {error || checkout.error}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function PickupGroup({
+  token,
+  lines,
+  branches,
+  onComplete,
+}: {
+  token: string;
+  lines: ApiCartOffer[];
+  branches: { id: string; name: string }[];
+  onComplete: (order: ApiOrderView) => void;
+}) {
+  const [branchId, setBranch] = useState("");
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quote, setQuote] = useState<{ signature: string; total: number } | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoting, setQuoting] = useState(false);
+  const { cart } = useStore();
+  const checkout = useCheckout(token, onComplete);
+  const payload = {
+    prescriptionId: lines[0].prescriptionId,
+    approvedVersion: lines[0].approvedVersion,
+    branchId,
+    receipt: "TAI_QUAY" as const,
+    payment: "TAI_QUAY" as const,
+    items: lines
+      .filter((line) => quantities[line.lineId] > 0)
+      .map((line) => ({ lineId: line.lineId, quantity: quantities[line.lineId] })),
+  };
+  const signature = JSON.stringify(payload);
+  const total = quote?.signature === signature ? quote.total : null;
+  async function calculate() {
+    setQuoting(true);
+    setQuote(null);
+    setQuoteError("");
+    try {
+      const result = await apiQuoteOrder(token, payload);
+      setQuote({ signature, total: result.total });
+    } catch (failure) {
+      setQuoteError(apiErrorMessage(failure));
+    } finally {
+      setQuoting(false);
+    }
+  }
+  return (
+    <Card className="space-y-3">
+      <h3 className="font-bold">Đơn {payload.prescriptionId.slice(0, 8)}</h3>
+      <Field label="Nhận và thanh toán tại chi nhánh">
+        <select
+          className="field"
+          value={branchId}
+          onChange={(e) => setBranch(e.target.value)}
+          disabled={checkout.busy}
+        >
+          <option value="">Chọn chi nhánh</option>
+          {branches.map((branch) => (
+            <option key={branch.id} value={branch.id}>
+              {branch.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {lines.map((line) => (
+        <Field key={line.lineId} label={`${line.name} · Còn ${line.remainingBaseQuantity}`}>
+          <input
+            type="number"
+            className="field"
+            min="0"
+            step="1"
+            max={line.remainingBaseQuantity}
+            value={quantities[line.lineId] ?? 0}
+            disabled={checkout.busy}
+            onChange={(e) =>
+              setQuantities({
+                ...quantities,
+                [line.lineId]: Math.min(
+                  line.remainingBaseQuantity,
+                  Math.max(0, Math.trunc(Number(e.target.value))),
+                ),
+              })
+            }
+          />
+        </Field>
+      ))}
+      {total !== null && <p className="font-semibold">Tổng giữ tại quầy {money(total)}</p>}
+      <button
+        className="btn btn-outline"
+        disabled={!branchId || !payload.items.length || quoting || checkout.busy}
+        onClick={() => void calculate()}
+      >
+        {quoting ? "Đang kiểm tra…" : "Kiểm tra giá và tồn"}
+      </button>{" "}
+      <button
+        className="btn btn-primary"
+        disabled={total === null || quoting || checkout.busy}
+        onClick={() => {
+          if (total !== null)
+            void checkout.place({ ...payload, expectedTotal: total }, () => {
+              setQuote(null);
+              cart.reload();
+            });
+        }}
+      >
+        Xác nhận giữ thuốc
+      </button>
+      {(quoteError || checkout.error) && (
+        <p role="alert" className="text-pe-danger">
+          {quoteError || checkout.error}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function useCheckout(token: string, onComplete: (order: ApiOrderView) => void) {
+  const key = useRef<{ signature: string; value: string } | null>(null);
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function place(payload: ApiOrderRequest, onConflict: () => void) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const signature = JSON.stringify(payload);
+      if (key.current?.signature !== signature) key.current = { signature, value: crypto.randomUUID() };
+      const order = await apiCreateOrder(token, key.current.value, payload);
+      key.current = null;
+      onComplete(order);
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+      if (failure instanceof ApiError && failure.status === 409) onConflict();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, place };
 }

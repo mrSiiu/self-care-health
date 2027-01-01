@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { images } from "@/assets/images";
 import { SafeImage } from "@/components/media/safe-image";
@@ -16,33 +15,25 @@ import {
   Clock,
   FileUp,
   MapPin,
-  Minus,
   Package,
   PackageCheck,
   Phone,
-  Plus,
   Share2,
   ShieldCheck,
-  ShoppingCart,
   Store,
 } from "@/components/ui/icons";
 import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
-import { requestOpenAuth } from "@/features/auth/auth-drawer";
 import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
-import { BuyButton } from "@/features/medicines/buy-button";
 import { packshotForMedicine } from "@/features/medicines/packshot";
-import { requestOpenCart } from "@/features/orders/cart-drawer";
+import { MedicinePurchase } from "./medicine-purchase";
+import type { ApiBranch, ApiSaleUnit } from "@/lib/api-client";
 import { cx, money } from "@/lib/utils";
-import { useStore } from "@/store";
-import { canBuy, maxQty, packsByPrescription, purchaseAction } from "@/store/rules";
-import type { Medicine } from "@/types";
 
 export interface OrderMedicineModel {
-  source: "api" | "demo";
   slug: string;
   name: string;
   rx: boolean;
-  price: number;
+  price: number | null;
   pack: string | null;
   dosageForm: string | null;
   registrationNumber: string | null;
@@ -52,22 +43,16 @@ export interface OrderMedicineModel {
   ingredients: { name: string; strength?: string | null }[];
   cautions: string[];
   storage: string;
-  branches: {
-    id: string;
-    name: string;
-    address?: string | null;
-    hours?: string | null;
-    phone?: string | null;
-    distanceKm?: number | null;
-  }[];
+  id: string;
+  units: ApiSaleUnit[];
+  branches: (ApiBranch & { phone?: string; distanceKm?: number })[];
   related: {
     slug: string;
     name: string;
     pack?: string | null;
-    price: number;
+    price: number | null;
     rx: boolean;
   }[];
-  demoMedicine?: Medicine;
 }
 
 const RECOMMENDED_CATEGORIES = [
@@ -128,13 +113,10 @@ const FAQS = [
 ];
 
 export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
-  const { account, state, cart, addToCart, setQty } = useStore();
-  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [openPrecaution, setOpenPrecaution] = useState<string | null>("pregnancy");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [activeSection, setActiveSection] = useState("tong-quan");
-  const [buyQty, setBuyQty] = useState(1);
 
   const sections = [
     { id: "tong-quan", label: "Tổng quan & đặt thuốc" },
@@ -185,21 +167,6 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
   }
 
   const packshot = packshotForMedicine(item.group, item.rx, item.name);
-  const isStaff = !!account && account.role !== "customer";
-  const demoMed = item.source === "demo" ? item.demoMedicine : undefined;
-  const demoAction = demoMed ? purchaseAction(state, demoMed.slug, !!account) : null;
-  const demoMax = demoMed ? maxQty(state, demoMed.slug) : 0;
-  const demoInCart = demoMed ? (cart.find((c) => c.slug === demoMed.slug)?.qty ?? 0) : 0;
-  const demoAvail = Math.max(0, demoMax - demoInCart);
-  const clampedBuyQty = Math.min(Math.max(1, buyQty), Math.max(1, demoAvail));
-  const demoPrimaryRx = demoMed ? packsByPrescription(state, demoMed.slug)[0] : undefined;
-
-  const statusReason: Record<string, string> = {
-    SIGN_IN: "Đăng nhập để kiểm tra đơn đã duyệt và mở nút đặt mua cho sản phẩm này.",
-    SUBMIT_PRESCRIPTION: "Thuốc kê đơn cần ảnh đơn bác sĩ còn hạn 5 ngày đã được dược sĩ duyệt (luật L1, L2).",
-    CONSULT_PHARMACIST: "Thuốc không kê đơn cần dược sĩ xác nhận phiếu tư vấn trước khi thêm vào giỏ (luật L1).",
-    PRESCRIPTION_EXPIRED: "Đơn đã duyệt cho thuốc này đã quá hạn 5 ngày kể từ ngày kê. Hãy tái khám để cập nhật đơn mới.",
-  };
 
   const metaCols = [
     { label: "SỐ ĐĂNG KÝ", value: item.registrationNumber || "Đang cập nhật" },
@@ -222,8 +189,8 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
           <ChevronRight aria-hidden className="size-3.5 text-pe-subtle" />
           <span className="font-semibold text-pe-teal">{item.name}</span>
         </nav>
-        <Badge tone={item.source === "api" ? "teal" : "amber"}>
-          {item.source === "api" ? "Kết nối API · Danh mục DAV" : "Dữ liệu minh họa"}
+        <Badge tone="teal">
+          Danh mục thuốc
         </Badge>
       </div>
 
@@ -236,7 +203,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
               Nguồn đối chiếu
             </p>
             <p className="mt-1.5 text-sm font-semibold text-pe-ink">
-              {item.source === "api" ? "Cục Quản lý Dược – Bộ Y tế" : "Danh mục mẫu cục bộ"}
+              Cục Quản lý Dược – Bộ Y tế
             </p>
             <div className="my-3 h-px bg-pe-border" />
             <p className="text-xs font-semibold tracking-wider text-pe-muted uppercase">
@@ -351,7 +318,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                 {/* Giá do backend / danh mục quyết định */}
                 <div className="mt-4">
                   <p className="text-lg leading-[1.2] font-bold text-pe-teal tabular-nums sm:text-xl">
-                    {money(Number(item.price))}
+                    {money(item.price)}
                     <span className="ml-1.5 text-sm font-medium text-pe-muted">
                       / {item.pack ? item.pack.split(" ")[0].toLowerCase() : "đơn vị"}
                     </span>
@@ -376,7 +343,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                       <Check aria-hidden className="size-4 text-pe-teal" />
                       <span>{item.pack || item.dosageForm || "Đơn vị chuẩn"}</span>
                       <span className="text-xs font-medium text-pe-muted tabular-nums">
-                        · {money(Number(item.price))}
+                        · {money(item.price)}
                       </span>
                     </button>
                   </div>
@@ -474,190 +441,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
 
             {/* Nút hành động chính / phụ kiểu trang bán hàng */}
             <div className="mt-5 space-y-3">
-              {demoMed && demoAction && !isStaff ? (
-                canBuy(demoAction) ? (
-                  demoAvail > 0 ? (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-pe-border bg-pe-surface/70 px-4 py-3">
-                        <div>
-                          <p className="text-xs font-bold text-pe-ink">Số lượng muốn đặt</p>
-                          <p className="text-xs text-pe-muted">
-                            {demoPrimaryRx ? `Đơn ${demoPrimaryRx.prescriptionId} · ` : ""}
-                            Còn mua được <strong className="text-pe-ink">{demoAvail}</strong>
-                            {demoInCart > 0 ? ` (đã có ${demoInCart} trong giỏ)` : ""}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className="inline-flex items-center rounded-full border border-pe-border-strong bg-white">
-                            <button
-                              type="button"
-                              aria-label="Giảm số lượng"
-                              disabled={clampedBuyQty <= 1}
-                              onClick={() => setBuyQty((q) => Math.max(1, q - 1))}
-                              className="grid size-11 place-items-center rounded-l-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
-                            >
-                              <Minus aria-hidden className="size-3.5" />
-                            </button>
-                            <span className="w-9 text-center text-sm font-bold text-pe-ink tabular-nums">
-                              {clampedBuyQty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Tăng số lượng"
-                              disabled={clampedBuyQty >= demoAvail}
-                              onClick={() => setBuyQty((q) => Math.min(demoAvail, q + 1))}
-                              className="grid size-11 place-items-center rounded-r-full text-pe-ink hover:bg-pe-teal-soft disabled:opacity-35"
-                            >
-                              <Plus aria-hidden className="size-3.5" />
-                            </button>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-xs text-pe-muted">Tạm tính</p>
-                            <p className="text-base font-bold text-pe-teal tabular-nums">
-                              {money(clampedBuyQty * Number(item.price))}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (addToCart(demoMed.slug, clampedBuyQty)) {
-                              router.push("/cart");
-                            }
-                          }}
-                          className="btn btn-primary h-12 w-full justify-center rounded-full text-[15px] font-bold"
-                        >
-                          {item.rx ? (
-                            <>
-                              <Store aria-hidden className="size-4.5" /> Giữ tại nhà thuốc ngay
-                            </>
-                          ) : (
-                            <>
-                              <Bolt aria-hidden className="size-4.5" /> Mua ngay
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (addToCart(demoMed.slug, clampedBuyQty)) {
-                              requestOpenCart();
-                            }
-                          }}
-                          className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/50 text-[15px] font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
-                        >
-                          <ShoppingCart aria-hidden className="size-4.5" /> Thêm vào giỏ
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="space-y-2.5 rounded-xl border border-pe-teal/30 bg-pe-teal-soft/40 p-4">
-                      <p className="text-xs font-semibold text-pe-teal-dark">
-                        Bạn đã thêm đủ {demoInCart}/{demoMax} theo đơn được duyệt vào giỏ hàng.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <div className="inline-flex items-center rounded-full border border-pe-border-strong bg-white">
-                          <button
-                            type="button"
-                            aria-label={`Bớt ${item.name}`}
-                            onClick={() => setQty(demoMed.slug, demoInCart - 1)}
-                            className="grid size-10 place-items-center rounded-l-full text-pe-ink hover:bg-pe-teal-soft"
-                          >
-                            <Minus aria-hidden className="size-3.5" />
-                          </button>
-                          <span className="w-10 text-center text-sm font-bold tabular-nums">
-                            {demoInCart}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Thêm ${item.name}`}
-                            disabled
-                            className="grid size-10 place-items-center rounded-r-full text-pe-ink opacity-35"
-                          >
-                            <Plus aria-hidden className="size-3.5" />
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={requestOpenCart}
-                          className="btn btn-primary h-11 flex-1 justify-center rounded-full text-sm font-bold"
-                        >
-                          <ShoppingCart aria-hidden className="size-4" /> Mở giỏ hàng &amp; đặt thuốc
-                        </button>
-                      </div>
-                    </div>
-                  )
-                ) : (
-                  <>
-                    {statusReason[demoAction] && (
-                      <p className="rounded-field border border-pe-amber/30 bg-pe-amber-soft/60 px-3.5 py-2.5 text-xs leading-5 text-pe-amber">
-                        {statusReason[demoAction]}
-                      </p>
-                    )}
-                    <BuyButton
-                      med={demoMed}
-                      className="h-12 w-full justify-center rounded-full text-[15px] font-bold"
-                    />
-                    <button
-                      type="button"
-                      onClick={requestOpenConsultation}
-                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-pe-teal/30 bg-pe-teal-soft px-4 text-sm font-semibold text-pe-teal transition-colors hover:border-pe-teal hover:bg-pe-teal hover:text-white"
-                    >
-                      Hỏi dược sĩ về thuốc này
-                    </button>
-                  </>
-                )
-              ) : item.source === "api" ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pe-border bg-pe-surface/70 px-4 py-2.5 text-xs">
-                    <span className="font-semibold text-pe-ink">
-                      {item.branches.length > 0
-                        ? `${item.branches.length} chi nhánh hỗ trợ kiểm tồn theo lô`
-                        : "Kiểm tra tồn kho khi xác nhận đặt"}
-                    </span>
-                    <Badge tone="teal">Danh mục DAV</Badge>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Link
-                      href={item.rx ? "/submit-prescription" : "/cart"}
-                      className={cx(
-                        "btn h-12 w-full justify-center rounded-full text-sm font-semibold",
-                        item.rx ? "btn-prescription" : "btn-primary",
-                      )}
-                    >
-                      {item.rx ? "Gửi đơn thuốc" : "Đặt từ đơn đã duyệt"}
-                    </Link>
-                    {item.rx ? (
-                      <Link
-                        href="/cart"
-                        className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/40 text-sm font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
-                      >
-                        Đã có đơn duyệt? Đặt ngay
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={requestOpenConsultation}
-                        className="btn btn-outline h-12 w-full justify-center rounded-full border-pe-teal bg-pe-teal-soft/40 text-sm font-bold text-pe-teal hover:bg-pe-teal hover:text-white"
-                      >
-                        Nhờ dược sĩ tư vấn
-                      </button>
-                    )}
-                  </div>
-                  {!account && (
-                    <button
-                      type="button"
-                      onClick={() => requestOpenAuth("login")}
-                      className="mt-1 block w-full text-center text-xs font-semibold text-pe-teal hover:underline"
-                    >
-                      Đăng nhập / Đăng ký để gửi đơn và theo dõi đơn hàng
-                    </button>
-                  )}
-                </>
-              ) : null}
+              <MedicinePurchase id={item.id} prescription={item.rx} branches={item.branches} units={item.units} price={item.price} />
             </div>
           </section>
 
@@ -994,7 +778,7 @@ export function MedicineOrderView({ item }: { item: OrderMedicineModel }) {
                     )}
                     <div className="mt-auto flex items-center justify-between gap-1 pt-2">
                       <span className="text-sm font-bold text-pe-teal tabular-nums">
-                        {money(Number(rel.price))}
+                        {money(rel.price)}
                       </span>
                       <span
                         className={cx(

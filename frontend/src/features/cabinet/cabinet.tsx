@@ -1,239 +1,199 @@
 "use client";
 
-import { images } from "@/assets/images";
-import { Pause, Play, Plus, Trash2 } from "@/components/ui/icons";
-import { useState } from "react";
-import { SafeImage } from "@/components/media/safe-image";
-import { Badge, Banner, Card, Empty, Field, Notice } from "@/components/ui";
-import { MEDICINES, PROFILE, getMedicine } from "@/mocks";
-import { newId } from "@/lib/id";
+import { useCallback, useState } from "react";
+import { ResourceStatus } from "@/components/layout/resource-status";
+import { Card, Field, PageHeader } from "@/components/ui";
+import { MedicinePicker } from "@/features/medicines/medicine-picker";
+import {
+  apiAddCabinetEntry,
+  apiEditCabinetEntry,
+  apiErrorMessage,
+  apiGetCabinet,
+  apiRemoveCabinetEntry,
+  type ApiCabinetEdit,
+  type ApiCabinetEntry,
+  type ApiMedicine,
+} from "@/lib/api-client";
+import { useApiResource } from "@/lib/use-api-resource";
 import { useStore } from "@/store";
-import type { CabinetItem } from "@/types";
-import { allergyHits, daysFromToday, dmy, duplicateIngredients } from "@/lib/utils";
+
+export function useCabinet() {
+  const { apiToken } = useStore();
+  const load = useCallback(() => apiGetCabinet(apiToken!), [apiToken]);
+  return useApiResource(apiToken ? load : null);
+}
+
+const statuses = {
+  DANG_DUNG: "Đang dùng",
+  DU_TRU: "Dự trữ",
+  DA_HET: "Đã hết",
+};
 
 export function Cabinet() {
-  const { cabinet, patch, notify } = useStore();
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({
-    slug: MEDICINES[0].slug,
-    left: "10",
-    perDay: "0",
-    expiry: "2027-12-31",
-    status: "reserve" as CabinetItem["status"],
-  });
-  const dup = duplicateIngredients(cabinet);
-  const formDup = duplicateIngredients([...cabinet, form]).filter((d) =>
-    getMedicine(form.slug)!.ingredients.includes(d.ingredient),
-  );
-  const formAllergy = allergyHits(form.slug, PROFILE.allergies);
+  const { apiToken } = useStore();
+  return apiToken ? <CabinetContent key={apiToken} token={apiToken} /> : null;
+}
 
-  function add(e: React.FormEvent) {
-    e.preventDefault();
-    patch((s) => ({
-      cabinet: [
-        ...s.cabinet,
-        {
-          id: newId("t"),
-          slug: form.slug,
-          status: form.status,
-          left: Number(form.left),
-          perDay: Number(form.perDay),
-          expiry: form.expiry,
-        },
-      ],
-    }));
-    notify(`Đã thêm ${getMedicine(form.slug)?.name} vào tủ`);
-    setAdding(false);
+function CabinetContent({ token }: { token: string }) {
+  const cabinet = useCabinet();
+  const [medicine, select] = useState<ApiMedicine | null>(null);
+  const [editing, setEditing] = useState<ApiCabinetEntry | null>(null);
+  const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(false);
+
+  async function remove(id: string) {
+    setRemoving(true);
+    setError("");
+    try {
+      await apiRemoveCabinetEntry(token, id);
+      cabinet.reload();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setRemoving(false);
+    }
   }
-
-  const section = (status: CabinetItem["status"], title: string) => {
-    const list = cabinet.filter((c) => c.status === status);
-    return (
-      <section>
-        <h2 className="mb-4 text-2xl font-semibold">
-          {title} <span className="font-normal text-pe-muted">({list.length})</span>
-        </h2>
-        {!list.length && <Empty title="Chưa có thuốc ở mục này" />}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {list.map((c) => {
-            const med = getMedicine(c.slug)!;
-            const exp = daysFromToday(c.expiry);
-            const allergy = allergyHits(c.slug, PROFILE.allergies);
-            return (
-              <Card key={c.id} className="flex gap-4 p-4!">
-                <SafeImage src={images.product_placeholder} alt="" className="size-24" sizes="96px" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-lg font-semibold">{med.name}</h3>
-                    <button
-                      className="-mt-1 grid size-10 shrink-0 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
-                      aria-label={`Bỏ ${med.name} khỏi tủ`}
-                      onClick={() => {
-                        patch((s) => ({ cabinet: s.cabinet.filter((x) => x.id !== c.id) }));
-                        notify(`Đã bỏ ${med.name} khỏi tủ`);
-                      }}
-                    >
-                      <Trash2 aria-hidden className="size-5" />
-                    </button>
-                  </div>
-                  <p className="text-pe-muted">Hoạt chất: {med.ingredients.join(", ")}</p>
-                  <p>
-                    Còn {c.left} {med.unit}
-                    {c.perDay > 0 && c.status === "in_use"
-                      ? `, đủ ${Math.floor(c.left / c.perDay)} ngày`
-                      : ""}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {exp < 0 ? (
-                      <Badge tone="danger">Đã hết hạn {dmy(c.expiry)}</Badge>
-                    ) : exp <= 30 ? (
-                      <Badge tone="amber">Hết hạn sau {exp} ngày</Badge>
-                    ) : (
-                      <Badge>Hạn dùng {dmy(c.expiry)}</Badge>
-                    )}
-                    {allergy.length > 0 && <Badge tone="danger">Bạn dị ứng {allergy.join(", ")}</Badge>}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    <button
-                      className="btn btn-quiet -ml-3"
-                      onClick={() =>
-                        patch((s) => ({
-                          cabinet: s.cabinet.map((x) =>
-                            x.id === c.id
-                              ? { ...x, status: status === "in_use" ? "reserve" : "in_use" }
-                              : x,
-                          ),
-                        }))
-                      }
-                    >
-                      {status === "in_use" ? (
-                        <>
-                          <Pause aria-hidden className="size-5" /> Chuyển sang dự trữ
-                        </>
-                      ) : (
-                        <>
-                          <Play aria-hidden className="size-5" /> Bắt đầu dùng
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-    );
-  };
 
   return (
     <>
-      <Banner
-        title="Tủ thuốc"
-        desc="Biết mình còn gì, khi nào hết hạn và thuốc nào đang trùng hoạt chất."
-        image={images.cabinet_organizer}
-        alt="Hộp chia thuốc theo ngày trong tuần"
-      >
-        <button className="btn btn-primary" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
-          <Plus aria-hidden className="size-5" /> Thêm thuốc vào tủ
-        </button>
-      </Banner>
-
-      {adding && (
-        <Card className="mb-8">
-          <form onSubmit={add}>
-            <h2 className="text-xl font-semibold">Thêm thuốc vào tủ</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <Field label="Thuốc" className="lg:col-span-2">
-                <select
-                  className="field"
-                  value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                >
-                  {MEDICINES.map((m) => (
-                    <option key={m.slug} value={m.slug}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Số lượng còn">
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  className="field"
-                  value={form.left}
-                  onChange={(e) => setForm({ ...form, left: e.target.value })}
-                />
-              </Field>
-              <Field label="Dùng mỗi ngày" hint="Theo đơn. Ghi 0 nếu chỉ dùng khi cần.">
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  className="field"
-                  value={form.perDay}
-                  onChange={(e) => setForm({ ...form, perDay: e.target.value })}
-                />
-              </Field>
-              <Field label="Hạn dùng">
-                <input
-                  required
-                  type="date"
-                  className="field"
-                  value={form.expiry}
-                  onChange={(e) => setForm({ ...form, expiry: e.target.value })}
-                />
-              </Field>
-              <Field label="Trạng thái" className="lg:col-span-2">
-                <select
-                  className="field"
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value as CabinetItem["status"] })}
-                >
-                  <option value="reserve">Dự trữ</option>
-                  <option value="in_use">Đang dùng</option>
-                </select>
-              </Field>
-            </div>
-            <div className="mt-4 grid gap-3">
-              {formDup.map((d) => (
-                <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
-                  {d.names.join(" và ")} cùng chứa chất này. Hỏi dược sĩ trước khi dùng cả hai.
-                </Notice>
-              ))}
-              {formAllergy.length > 0 && (
-                <Notice tone="danger" title={`Hồ sơ của bạn ghi dị ứng ${formAllergy.join(", ")}`}>
-                  Chưa dùng thuốc này khi chưa hỏi bác sĩ.
-                </Notice>
-              )}
-            </div>
-            <div className="mt-5 flex gap-3">
-              <button className="btn btn-primary">
-                {formDup.length || formAllergy.length ? "Đã hiểu, vẫn thêm" : "Thêm vào tủ"}
+      <PageHeader title="Tủ thuốc" />
+      <Card className="space-y-3">
+        <h2 className="font-bold">{editing ? "Sửa mục tủ thuốc" : "Thêm thuốc"}</h2>
+        {!editing && <MedicinePicker onSelect={select} />}
+        {(editing || medicine) && (
+          <CabinetForm
+            key={editing?.id ?? medicine?.id}
+            token={token}
+            editing={editing}
+            medicine={medicine}
+            onClose={() => {
+              setEditing(null);
+              select(null);
+            }}
+            onSave={() => {
+              setEditing(null);
+              select(null);
+              cabinet.reload();
+            }}
+          />
+        )}
+      </Card>
+      <ResourceStatus {...cabinet} />
+      {error && (
+        <p role="alert" className="text-pe-danger">
+          {error}
+        </p>
+      )}
+      {cabinet.data?.overlaps.map((overlap) => (
+        <p key={overlap.ingredientId} className="mt-3 text-pe-amber">
+          {overlap.ingredient} xuất hiện trong {overlap.medicines} thuốc đang dùng.
+        </p>
+      ))}
+      {cabinet.data?.items.length === 0 && <p>Chưa có thuốc trong tủ.</p>}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {cabinet.data?.items.map((item) => (
+          <Card key={item.id}>
+            <h3 className="font-bold">{item.name}</h3>
+            <p>
+              {statuses[item.status]} · Còn {item.remaining}
+            </p>
+            {item.expiresOn && <p>Hạn dùng {item.expiresOn}</p>}
+            <div className="mt-2 flex gap-2">
+              <button className="btn btn-outline" disabled={removing} onClick={() => setEditing(item)}>
+                Sửa
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => setAdding(false)}>
-                Hủy
+              <button
+                className="btn btn-outline"
+                disabled={removing || editing?.id === item.id}
+                onClick={() => void remove(item.id)}
+              >
+                Xóa
               </button>
             </div>
-          </form>
-        </Card>
-      )}
-
-      {dup.length > 0 && (
-        <div className="mb-8 grid gap-3">
-          {dup.map((d) => (
-            <Notice key={d.ingredient} tone="danger" title={`Trùng hoạt chất ${d.ingredient}`}>
-              {d.names.join(" và ")} đang dùng cùng lúc. Uống cả hai có thể quá liều, hãy hỏi dược sĩ trước.
-            </Notice>
-          ))}
-        </div>
-      )}
-      <div className="grid gap-10">
-        {section("in_use", "Đang dùng")}
-        {section("reserve", "Dự trữ")}
+          </Card>
+        ))}
       </div>
     </>
+  );
+}
+
+function CabinetForm({
+  token,
+  editing,
+  medicine,
+  onSave,
+  onClose,
+}: {
+  token: string;
+  editing: ApiCabinetEntry | null;
+  medicine: ApiMedicine | null;
+  onSave: () => void;
+  onClose: () => void;
+}) {
+  const [remaining, setRemaining] = useState(editing ? String(editing.remaining) : "");
+  const [expiresOn, setExpiry] = useState(editing?.expiresOn ?? "");
+  const [status, setStatus] = useState<ApiCabinetEdit["status"]>(editing?.status ?? "DANG_DUNG");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const body = { remaining: Number(remaining), expiresOn: expiresOn || null, status };
+    try {
+      if (editing) await apiEditCabinetEntry(token, editing.id, body);
+      else if (medicine) await apiAddCabinetEntry(token, { ...body, medicineId: medicine.id });
+      onSave();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="space-y-3" onSubmit={save}>
+      <p className="font-semibold">{editing?.name ?? medicine?.name}</p>
+      <Field label="Số lượng còn lại">
+        <input
+          type="number"
+          required
+          min="0"
+          max="999999.99"
+          step=".01"
+          className="field"
+          value={remaining}
+          onChange={(e) => setRemaining(e.target.value)}
+        />
+      </Field>
+      <Field label="Hạn dùng">
+        <input type="date" className="field" value={expiresOn} onChange={(e) => setExpiry(e.target.value)} />
+      </Field>
+      <Field label="Trạng thái">
+        <select
+          className="field"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as ApiCabinetEdit["status"])}
+        >
+          {Object.entries(statuses).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error && (
+        <p role="alert" className="text-pe-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button className="btn btn-primary" disabled={busy}>
+          Lưu
+        </button>
+        <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>
+          Hủy
+        </button>
+      </div>
+    </form>
   );
 }

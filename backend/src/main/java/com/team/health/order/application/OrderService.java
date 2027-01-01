@@ -82,6 +82,28 @@ public class OrderService {
     return new Quote(total, lines.stream().anyMatch(line -> line.line().prescription()));
   }
 
+  @Transactional
+  public Quote quoteCheckout(UUID owner, QuoteRequest request) {
+    var lines = prepare(owner, request.prescriptionId(), request.approvedVersion(), request.branchId(),
+        request.receipt(), request.payment(), indexItems(request.items()));
+    requireStock(request.branchId(), lines);
+    BigDecimal total = lines.stream().map(PreparedLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+    CheckoutPolicy.requireTotalWithinLimit(total);
+    return new Quote(total, lines.stream().anyMatch(line -> line.line().prescription()));
+  }
+
+  void requireStock(UUID branch, List<PreparedLine> lines) {
+    Map<UUID, Long> quantities = new HashMap<>();
+    for (var line : lines) {
+      quantities.merge(line.line().medicineId(), (long) line.baseQuantity(), Long::sum);
+    }
+    for (var quantity : quantities.entrySet()) {
+      if (inventory.available(branch, quantity.getKey()) < quantity.getValue()) {
+        throw conflict("Nhà thuốc đã hết số lượng có thể đặt cho mặt hàng này.");
+      }
+    }
+  }
+
   private Map<UUID, Item> indexItems(List<Item> items) {
     var indexed = new HashMap<UUID, Item>();
     for (var item : items) {
@@ -201,6 +223,9 @@ public class OrderService {
   public record OrderView(UUID id, UUID prescriptionId, UUID branchId, Receipt receipt, Payment payment, String address,
                    String status, BigDecimal total, OffsetDateTime createdAt, List<Line> items) {}
   public record Line(UUID lineId, int quantity, BigDecimal unitPrice, String unitCode, int unitFactor, int baseQuantity) {}
+  public record QuoteRequest(@NotNull UUID prescriptionId, @NotNull @PositiveOrZero Integer approvedVersion,
+                             @NotNull UUID branchId, @NotNull Receipt receipt, @NotNull Payment payment,
+                             @NotEmpty @Size(max = 50) List<@NotNull @Valid Item> items) {}
   public record Quote(BigDecimal total, boolean pickupOnly) {}
   public record SaleUnit(String code, int factor, BigDecimal price) {}
 }

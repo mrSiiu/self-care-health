@@ -10,12 +10,20 @@ import {
   apiConfirmMyPrescription,
   apiEditMyPrescription,
   apiGetMyPrescription,
+  apiReadMyPrescription,
   apiListMyPrescriptions,
   type ApiPrescriptionListEntry,
   type ApiPrescriptionView,
   type BackendRxStatus,
 } from "@/lib/api-client";
-import { newId } from "@/lib/id";
+import { ScheduleForm } from "@/features/reminders/reminders";
+import {
+  DraftDoseFields,
+  draftItems,
+  emptyDraftRow,
+  rowsFromPrescription,
+  type DraftRow,
+} from "./draft-fields";
 import { cx } from "@/lib/utils";
 
 const STATUS_META: Record<BackendRxStatus, { label: string; tone: "teal" | "amber" | "danger" | "gray" }> = {
@@ -27,20 +35,14 @@ const STATUS_META: Record<BackendRxStatus, { label: string; tone: "teal" | "ambe
   KHUYEN_DI_KHAM: { label: "Khuyên đi khám", tone: "danger" },
 };
 
-interface EditableRow {
-  key: string;
-  name: string;
-  quantity: string;
-  usage: string;
-}
-
 export function ApiWallet({ token }: { token: string }) {
   const [page, setPage] = useState(0);
   const [list, setList] = useState<ApiPrescriptionListEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ApiPrescriptionView | null>(null);
   const [prescribedDate, setPrescribedDate] = useState("");
-  const [rows, setRows] = useState<EditableRow[]>([]);
+  const [rows, setRows] = useState<DraftRow[]>([]);
+  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,16 +78,8 @@ export function ApiWallet({ token }: { token: string }) {
         setSelectedId(id);
         setDetail(view);
         setPrescribedDate(view.prescribedDate ?? "");
-        setRows(
-          view.items.length
-            ? view.items.map((l) => ({
-                key: l.id,
-                name: l.name,
-                quantity: String(l.requestedQuantity ?? 1),
-                usage: l.usage ?? "",
-              }))
-            : [{ key: newId("r"), name: "", quantity: "1", usage: "" }],
-        );
+        setRows(rowsFromPrescription(view.items));
+        setDirty(false);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Không tải được chi tiết đơn.");
       } finally {
@@ -118,8 +112,8 @@ export function ApiWallet({ token }: { token: string }) {
     };
   }, [token, page]);
 
-  async function saveDraft() {
-    if (!detail) return;
+  async function saveDraft(): Promise<ApiPrescriptionView | null> {
+    if (!detail) return null;
     setBusy(true);
     setError("");
     setNotice("");
@@ -127,14 +121,22 @@ export function ApiWallet({ token }: { token: string }) {
       await apiEditMyPrescription(token, detail.id, {
         version: detail.version,
         prescribedDate: prescribedDate || null,
-        items: rows
-          .filter((r) => r.name.trim())
-          .map((r) => ({ name: r.name.trim(), quantity: Number(r.quantity), usage: r.usage.trim() })),
+        items: draftItems(rows),
       });
-      await fetchDetail(detail.id);
+      const updated = await apiGetMyPrescription(token, detail.id);
+      setDetail(updated);
+      setDirty(false);
+      setRows(
+        rowsFromPrescription(updated.items).map((row) => ({
+          ...row,
+          acknowledged: rows.some((old) => old.id === row.id && old.acknowledged),
+        })),
+      );
       setNotice("Đã lưu thay đổi đơn thuốc.");
+      return updated;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chưa lưu được thay đổi.");
+      setError(err instanceof Error ? err.message : "Chưa lưu được thay đổi.");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -142,11 +144,17 @@ export function ApiWallet({ token }: { token: string }) {
 
   async function confirmRx() {
     if (!detail) return;
+    if (rows.some((row) => row.needsReview && !row.acknowledged)) {
+      setError("Đối chiếu các dòng được đánh dấu với đơn gốc trước khi xác nhận.");
+      return;
+    }
+    const current = detail.type === "DON_BAC_SI" && dirty ? await saveDraft() : detail;
+    if (!current) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await apiConfirmMyPrescription(token, detail.id, detail.version);
+      await apiConfirmMyPrescription(token, current.id, current.version);
       await fetchDetail(detail.id);
       await fetchList(page);
       setNotice("Đã xác nhận và gửi sang hàng chờ dược sĩ duyệt.");
@@ -155,6 +163,35 @@ export function ApiWallet({ token }: { token: string }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readImage() {
+    if (!detail) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await apiReadMyPrescription(token, detail.id, detail.version);
+      const view = response.prescription;
+      setDetail(view);
+      setPrescribedDate(view.prescribedDate ?? "");
+      setRows(rowsFromPrescription(view.items));
+      setDirty(false);
+      setNotice(
+        response.result === "DA_DOC"
+          ? "Đã đọc ảnh. Đối chiếu từng dòng trước khi gửi."
+          : "Chưa đọc được ảnh. Bạn có thể nhập tay hoặc thử lại.",
+      );
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Chưa đọc được ảnh đơn.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function editRow(key: string, fields: Partial<DraftRow>) {
+    if (Object.keys(fields).some((field) => field !== "acknowledged")) setDirty(true);
+    setRows((previous) => previous.map((row) => (row.key === key ? { ...row, ...fields } : row)));
   }
 
   return (
@@ -201,7 +238,9 @@ export function ApiWallet({ token }: { token: string }) {
                   aria-pressed={selectedId === entry.id}
                   className={cx(
                     "w-full rounded-card border bg-white p-4 text-left shadow-card transition-colors",
-                    selectedId === entry.id ? "border-pe-teal ring-1 ring-pe-teal" : "border-pe-border hover:border-pe-teal/60",
+                    selectedId === entry.id
+                      ? "border-pe-teal ring-1 ring-pe-teal"
+                      : "border-pe-border hover:border-pe-teal/60",
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -290,32 +329,47 @@ export function ApiWallet({ token }: { token: string }) {
                         type="date"
                         className="field"
                         value={prescribedDate}
-                        onChange={(e) => setPrescribedDate(e.target.value)}
+                        onChange={(e) => {
+                          setPrescribedDate(e.target.value);
+                          setDirty(true);
+                        }}
                       />
                     </Field>
+                    {detail.hasImage && !detail.items.length && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        disabled={busy || dirty}
+                        onClick={() => void readImage()}
+                      >
+                        Đọc ảnh đơn thuốc
+                      </button>
+                    )}
                     {rows.map((r, i) => (
-                      <div key={r.key} className="grid gap-3 rounded-field border border-pe-border bg-pe-surface p-3 sm:grid-cols-[1fr_100px_auto]">
+                      <div
+                        key={r.key}
+                        className="grid gap-3 rounded-field border border-pe-border bg-pe-surface p-3 sm:grid-cols-[1fr_100px_auto]"
+                      >
                         <input
                           className="field"
                           placeholder={`Tên thuốc ${i + 1}`}
                           value={r.name}
-                          onChange={(e) =>
-                            setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))
-                          }
+                          onChange={(e) => editRow(r.key, { name: e.target.value })}
                         />
                         <input
                           type="number"
                           min={1}
                           className="field tabular-nums"
                           value={r.quantity}
-                          onChange={(e) =>
-                            setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, quantity: e.target.value } : x)))
-                          }
+                          onChange={(e) => editRow(r.key, { quantity: e.target.value })}
                         />
                         <button
                           type="button"
                           disabled={rows.length === 1}
-                          onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
+                          onClick={() => {
+                            setDirty(true);
+                            setRows((prev) => prev.filter((x) => x.key !== r.key));
+                          }}
                           className="btn btn-outline px-3"
                         >
                           <Trash2 aria-hidden className="size-4" />
@@ -324,24 +378,36 @@ export function ApiWallet({ token }: { token: string }) {
                           className="field sm:col-span-3"
                           placeholder="Cách dùng"
                           value={r.usage}
-                          onChange={(e) =>
-                            setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, usage: e.target.value } : x)))
-                          }
+                          onChange={(e) => editRow(r.key, { usage: e.target.value })}
                         />
+                        <DraftDoseFields row={r} change={(fields) => editRow(r.key, fields)} />
                       </div>
                     ))}
                     <div className="flex flex-wrap gap-3">
                       <button
                         type="button"
-                        onClick={() => setRows((prev) => [...prev, { key: newId("r"), name: "", quantity: "1", usage: "" }])}
+                        onClick={() => {
+                          setDirty(true);
+                          setRows((prev) => [...prev, emptyDraftRow()]);
+                        }}
                         className="btn btn-outline text-sm"
                       >
                         <Plus aria-hidden className="size-4" /> Thêm dòng
                       </button>
-                      <button type="button" disabled={busy} onClick={() => void saveDraft()} className="btn btn-outline text-sm">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void saveDraft()}
+                        className="btn btn-outline text-sm"
+                      >
                         Lưu nháp
                       </button>
-                      <button type="button" disabled={busy} onClick={() => void confirmRx()} className="btn btn-primary text-sm">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void confirmRx()}
+                        className="btn btn-primary text-sm"
+                      >
                         <Check aria-hidden className="size-4" /> Xác nhận gửi duyệt
                       </button>
                     </div>
@@ -356,21 +422,32 @@ export function ApiWallet({ token }: { token: string }) {
                         <li key={line.id} className="p-3.5 text-sm">
                           <p className="font-semibold text-pe-ink">{line.name}</p>
                           <p className="mt-0.5 text-pe-muted">
-                            {line.usage || "Chưa ghi cách dùng"} · Kê: {line.requestedQuantity ?? "—"} · Đã duyệt:{" "}
-                            <strong className="text-pe-teal">{line.approvedQuantity}</strong>
+                            {line.usage || "Chưa ghi cách dùng"} · Kê: {line.requestedQuantity ?? "—"} · Đã
+                            duyệt: <strong className="text-pe-teal">{line.approvedQuantity}</strong>
                           </p>
                         </li>
                       ))}
                     </ul>
 
                     {detail.status === "CHO_XAC_NHAN" && detail.type === "PHIEU_DUOC_SI" && (
-                      <button type="button" disabled={busy} onClick={() => void confirmRx()} className="btn btn-primary">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void confirmRx()}
+                        className="btn btn-primary"
+                      >
                         <Check aria-hidden className="size-4" /> Xác nhận phiếu để gửi duyệt
                       </button>
                     )}
 
                     {detail.status === "DA_DUYET" && (
-                      <Link href={`/cart?prescription=${encodeURIComponent(detail.id)}`} className="btn btn-primary">
+                      <ScheduleForm key={detail.id} token={token} prescription={detail} />
+                    )}
+                    {detail.status === "DA_DUYET" && (
+                      <Link
+                        href={`/cart?prescription=${encodeURIComponent(detail.id)}`}
+                        className="btn btn-primary"
+                      >
                         Đặt thuốc từ đơn này
                       </Link>
                     )}

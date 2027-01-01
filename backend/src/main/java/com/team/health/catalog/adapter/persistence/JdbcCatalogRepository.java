@@ -50,7 +50,7 @@ class JdbcCatalogRepository implements CatalogRepository {
   @Override
   public List<Ingredient> ingredients(UUID id) {
     return db.sql("""
-      SELECT h.ten AS name, th.ham_luong AS strength
+      SELECT h.id, h.ten AS name, th.ham_luong AS strength
       FROM thuoc_hoat_chat th JOIN hoat_chat h ON h.id = th.hoat_chat_id
       WHERE th.thuoc_id = :id ORDER BY h.ten
       """).param("id", id).query(Ingredient.class).list();

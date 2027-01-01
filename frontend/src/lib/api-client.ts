@@ -4,7 +4,7 @@
  * Không lưu token, transcript hoặc ảnh đơn vào URL, log hay analytics.
  */
 
-export type BackendRole = "NGUOI_DUNG" | "DUOC_SI" | "BAC_SI" | "QUAN_TRI";
+export type BackendRole = "NGUOI_DUNG" | "DUOC_SI" | "BAC_SI" | "ADMIN";
 
 export interface ApiActor {
   id: string;
@@ -26,7 +26,7 @@ export interface ApiMedicine {
   dosageForm: string | null;
   packageSize: string | null;
   prescription: boolean;
-  price: number;
+  price: number | null;
 }
 
 export interface ApiMedicinePage {
@@ -36,13 +36,22 @@ export interface ApiMedicinePage {
 }
 
 export interface ApiIngredient {
+  id: string;
   name: string;
   strength: string | null;
+}
+
+export interface ApiSaleUnit {
+  code: string;
+  name: string;
+  factor: number;
+  price: number;
 }
 
 export interface ApiMedicineDetail {
   medicine: ApiMedicine;
   ingredients: ApiIngredient[];
+  units: ApiSaleUnit[];
 }
 
 export interface ApiBranch {
@@ -109,6 +118,7 @@ export interface ApiPrescriptionDraft {
   version: number;
   prescribedDate: string | null;
   items: {
+    id?: string;
     name: string;
     quantity: number;
     usage: string;
@@ -198,16 +208,21 @@ export type BackendReceipt = "TAI_QUAY" | "GIAO_HANG";
 export type BackendPayment = "TAI_QUAY" | "ONLINE";
 
 export interface ApiOrderRequest {
+  approvedVersion?: number;
+  expectedTotal?: number;
   prescriptionId: string;
   branchId: string;
   receipt: BackendReceipt;
   payment: BackendPayment;
   address?: string;
-  items: { lineId: string; quantity: number }[];
+  items: { lineId: string; quantity: number; unitCode?: string | null }[];
 }
 
 export interface ApiOrderLine {
   lineId: string;
+  unitCode: string | null;
+  unitFactor: number;
+  baseQuantity: number;
   quantity: number;
   unitPrice: number;
 }
@@ -427,6 +442,13 @@ export function apiEditMyPrescription(token: string, id: string, draft: ApiPresc
     token,
     json: draft,
   });
+}
+
+export function apiReadMyPrescription(token: string, id: string, version: number) {
+  return request<{ result: "DA_DOC" | "KHONG_DOC_DUOC"; prescription: ApiPrescriptionView }>(
+    `/me/prescriptions/${encodeURIComponent(id)}/read`,
+    { token, method: "POST", json: { version } },
+  );
 }
 
 export function apiConfirmMyPrescription(token: string, id: string, version: number) {
@@ -851,3 +873,199 @@ export function apiTransitionBranchTransfer(
     { method: "PUT", token, json: input },
   );
 }
+
+export interface ApiProfileEdit {
+  name: string;
+  zone: string;
+  allergyNote: string | null;
+  conditions: string | null;
+}
+
+export interface ApiProfile extends ApiProfileEdit {
+  email: string;
+}
+
+export interface ApiAllergy {
+  ingredientId: string;
+  ingredient: string;
+  note: string | null;
+}
+
+export interface ApiDashboard {
+  nextDose: { id: string; medicine: string; dueAt: string } | null;
+  pendingPrescriptions: number;
+  activeOrders: number;
+  cabinetItems: number;
+}
+
+export interface ApiCabinetEdit {
+  remaining: number;
+  expiresOn: string | null;
+  status: "DANG_DUNG" | "DU_TRU" | "DA_HET";
+}
+
+export interface ApiCabinetEntry extends ApiCabinetEdit {
+  id: string;
+  medicineId: string;
+  name: string;
+}
+
+export interface ApiCabinet {
+  items: ApiCabinetEntry[];
+  overlaps: { ingredientId: string; ingredient: string; medicines: number }[];
+}
+
+export interface ApiShare {
+  doctorId: string;
+  name: string;
+  status: string;
+  consentedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface ApiAdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: BackendRole;
+  verified: boolean;
+  locked: boolean;
+}
+
+export type ApiMedicineEdit = Omit<ApiMedicine, "id">;
+
+export const apiGetProfile = (token: string) => request<ApiProfile>("/me/profile", { token });
+export const apiEditProfile = (token: string, json: ApiProfileEdit) =>
+  request<ApiProfile>("/me/profile", { token, method: "PUT", json });
+export const apiListAllergies = (token: string) => request<ApiAllergy[]>("/me/allergies", { token });
+export const apiSetAllergy = (token: string, id: string, note: string) =>
+  request<void>(`/me/allergies/${encodeURIComponent(id)}`, { token, method: "PUT", json: { note } });
+export const apiRemoveAllergy = (token: string, id: string) =>
+  request<void>(`/me/allergies/${encodeURIComponent(id)}`, { token, method: "DELETE" });
+
+export const apiGetDashboard = (token: string) => request<ApiDashboard>("/me/dashboard", { token });
+export const apiGetCabinet = (token: string) => request<ApiCabinet>("/me/cabinet", { token });
+export const apiAddCabinetEntry = (token: string, json: ApiCabinetEdit & { medicineId: string }) =>
+  request<{ id: string }>("/me/cabinet", { token, method: "POST", json });
+export const apiEditCabinetEntry = (token: string, id: string, json: ApiCabinetEdit) =>
+  request<void>(`/me/cabinet/${encodeURIComponent(id)}`, { token, method: "PUT", json });
+export const apiRemoveCabinetEntry = (token: string, id: string) =>
+  request<void>(`/me/cabinet/${encodeURIComponent(id)}`, { token, method: "DELETE" });
+
+export const apiListDoses = (token: string, from: string, to: string) =>
+  request<ApiDose[]>(`/me/doses?${new URLSearchParams({ from, to })}`, { token });
+export const apiTakeDose = (token: string, id: string) =>
+  request<ApiDose>(`/me/doses/${encodeURIComponent(id)}/taken`, { token, method: "POST" });
+export const apiCreateSchedule = (token: string, id: string, json: {
+  lineId: string; start: string; days: number; times: string[];
+}) => request<{ id: string }>(`/me/prescriptions/${encodeURIComponent(id)}/schedule`, {
+  token, method: "POST", json,
+});
+
+export const apiListShares = (token: string) => request<ApiShare[]>("/me/shares", { token });
+export const apiInviteDoctor = (token: string, doctorId: string) =>
+  request<void>("/me/shares", { token, method: "POST", json: { doctorId } });
+export const apiRevokeDoctor = (token: string, doctorId: string) =>
+  request<void>(`/me/shares/${encodeURIComponent(doctorId)}`, { token, method: "DELETE" });
+
+export const apiListConsultations = (token: string, page = 0) =>
+  request<ApiConsultation[]>(`/me/consultations?page=${page}`, { token });
+export const apiOpenConsultation = (token: string, text: string) =>
+  request<ApiConsultationView>("/me/consultations", { token, method: "POST", json: { text } });
+export const apiGetConsultation = (token: string, id: string) =>
+  request<ApiConsultationView>(`/me/consultations/${encodeURIComponent(id)}`, { token });
+export const apiSendConsultationMessage = (token: string, id: string, text: string) =>
+  request<ApiConsultationMessage>(`/me/consultations/${encodeURIComponent(id)}/messages`, {
+    token, method: "POST", json: { text },
+  });
+
+export const apiListAdminUsers = (token: string, page = 0) =>
+  request<ApiAdminUser[]>(`/admin/users?page=${page}`, { token });
+export const apiLockAdminUser = (token: string, id: string, locked: boolean) =>
+  request<void>(`/admin/users/${encodeURIComponent(id)}/lock`, { token, method: "PUT", json: { locked } });
+export const apiSaveMedicine = (token: string, json: ApiMedicineEdit, id?: string) =>
+  id ? request<void>(`/admin/medicines/${encodeURIComponent(id)}`, { token, method: "PUT", json })
+     : request<{ id: string }>("/admin/medicines", { token, method: "POST", json });
+
+export interface ApiCartGroupKey {
+  prescriptionId: string;
+  approvedVersion: number;
+  branchId: string;
+  receipt: BackendReceipt;
+  payment: BackendPayment;
+}
+
+export interface ApiCartLine extends ApiCartGroupKey {
+  lineId: string;
+  medicineId: string;
+  name: string;
+  quantity: number;
+  unitCode: string | null;
+  unitFactor: number;
+  unitPrice: number | null;
+  eligible: boolean;
+}
+
+export interface ApiCartOffer {
+  prescriptionId: string;
+  approvedVersion: number;
+  lineId: string;
+  medicineId: string;
+  name: string;
+  remainingBaseQuantity: number;
+}
+
+export interface ApiCartGroup {
+  key: ApiCartGroupKey;
+  lines: ApiCartLine[];
+  total: number;
+}
+
+export interface ApiCart {
+  checkoutGroups: ApiCartGroup[];
+  pendingPrescriptions: { prescriptionId: string; version: number; status: BackendRxStatus }[];
+  assistedOffers: ApiCartOffer[];
+}
+
+export const apiGetCart = (token: string) => request<ApiCart>("/me/cart", { token });
+export const apiSelectCartLine = (token: string, id: string, json: ApiCartGroupKey & {
+  quantity: number; unitCode?: string | null;
+}) => request<void>(`/me/cart/items/${encodeURIComponent(id)}`, { token, method: "PUT", json });
+export const apiRemoveCartLine = (token: string, id: string) =>
+  request<void>(`/me/cart/items/${encodeURIComponent(id)}`, { token, method: "DELETE" });
+
+export const apiListAssistedOrders = (token: string, page = 0) =>
+  request<ApiAssistedOrderProposal[]>(`/me/assisted-orders?page=${page}`, { token });
+export const apiAcceptAssistedOrder = (token: string, id: string, json: {
+  receipt: BackendReceipt; payment: BackendPayment; address?: string;
+}) => request<ApiOrderView>(`/me/assisted-orders/${encodeURIComponent(id)}/accept`, {
+  token, method: "POST", json,
+});
+
+export function apiErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Không thể thực hiện yêu cầu. Vui lòng thử lại.";
+}
+export const apiListOtcOptions = (token: string, medicineId: string) =>
+  request<ApiCartOffer[]>(`/me/cart/options/${encodeURIComponent(medicineId)}`, { token });
+
+export interface ApiOrderQuote { total: number; pickupOnly: boolean; }
+
+export const apiQuoteOrder = (token: string, json: Pick<ApiOrderRequest, "prescriptionId" | "branchId" | "receipt" | "payment" | "items"> & {
+  approvedVersion: number;
+}) => request<ApiOrderQuote>("/me/orders/quote", { token, method: "POST", json });
+export interface ApiAddressDraft { recipient: string; phone: string; address: string; }
+export interface ApiAddress extends ApiAddressDraft { id: string; }
+export interface ApiAppointmentDraft { place: string; note: string; date: string; }
+export interface ApiAppointment extends ApiAppointmentDraft { id: string; }
+
+export const apiListAddresses = (token: string) => request<ApiAddress[]>("/me/addresses", { token });
+export const apiSaveAddress = (token: string, json: ApiAddressDraft, id?: string) =>
+  request<ApiAddress>(id ? `/me/addresses/${encodeURIComponent(id)}` : "/me/addresses", { token, json, method: id ? "PUT" : "POST" });
+export const apiRemoveAddress = (token: string, id: string) =>
+  request<void>(`/me/addresses/${encodeURIComponent(id)}`, { token, method: "DELETE" });
+
+export const apiListAppointments = (token: string) => request<ApiAppointment[]>("/me/appointments", { token });
+export const apiAddAppointment = (token: string, json: ApiAppointmentDraft) =>
+  request<ApiAppointment>("/me/appointments", { token, json, method: "POST" });
+export const apiRemoveAppointment = (token: string, id: string) =>
+  request<void>(`/me/appointments/${encodeURIComponent(id)}`, { token, method: "DELETE" });

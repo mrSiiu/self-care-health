@@ -8,8 +8,8 @@ Xem [kiến trúc và lộ trình](docs/architecture.md), [thiết kế nghiệp
 
 ## Hiện có gì
 
-- Sáu dịch vụ chạy bằng Docker Compose, CSDL 42 bảng (migration V1–V11) với các luật chặn ở tầng dữ liệu.
-- Giao diện có chế độ **demo** và chế độ **API** cho danh mục, đơn thuốc, đặt thuốc và trợ lý.
+- Sáu dịch vụ chạy bằng Docker Compose, CSDL 44 bảng (migration V1–V12) với các luật chặn ở tầng dữ liệu.
+- Giao diện lấy dữ liệu nghiệp vụ từ API, gồm danh mục, đơn thuốc, đặt thuốc và trợ lý.
 - Backend có API danh mục, tài khoản, đơn thuốc, đặt thuốc và hỏi đáp chuyển tiếp. Xem [tài liệu API](docs/backend-api.md).
 
 | Dịch vụ | Công nghệ | Mở ra ngoài |
@@ -74,7 +74,7 @@ Các cổng chỉ mở trên máy này: PostgreSQL 5434, MinIO 9000 và 9001, Ma
 
 ## Kiểm tra CSDL
 
-Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 42:
+Đếm bảng, không tính `flyway_schema_history`. Kết quả đúng là 44:
 
 ```bash
 docker compose --env-file .env -f infra/compose.yml exec postgres psql -U tram_thuoc -d tram_thuoc -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'"
@@ -109,7 +109,7 @@ npm test
 
 | Thư mục | Nội dung |
 | --- | --- |
-| [frontend/](frontend/) | Giao diện nhà thuốc với chế độ API và demo |
+| [frontend/](frontend/) | Giao diện nhà thuốc nối Spring Boot qua API |
 | [backend/](backend/) | API, Flyway và kiểm tra luật nghiệp vụ |
 | [ai/](ai/) | FastAPI nội bộ cho trợ lý hỏi đáp và xử lý đầu vào |
 | [infra/](infra/) | Docker Compose và hướng dẫn chạy |

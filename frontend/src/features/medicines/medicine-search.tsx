@@ -4,19 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { images } from "@/assets/images";
 import { SafeImage } from "@/components/media/safe-image";
-import { Badge, Empty, Notice, RxBadge } from "@/components/ui";
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  X,
-} from "@/components/ui/icons";
-import { MedicineCard } from "@/features/medicines/medicine-card";
+import { Empty, Notice, RxBadge } from "@/components/ui";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from "@/components/ui/icons";
 import { packshotForMedicine } from "@/features/medicines/packshot";
 import { apiListMedicines, type ApiMedicinePage } from "@/lib/api-client";
-import { cx, money, searchMedicines } from "@/lib/utils";
-import { useStore } from "@/store";
+import { comparePrices, cx, money } from "@/lib/utils";
 
 type PriceRange = "all" | "under50" | "50to150" | "over150";
 type SortMode = "default" | "price_asc" | "price_desc";
@@ -111,13 +103,8 @@ export function MedicineSearch({
   initialGroup?: string;
   initialKind?: "all" | "otc" | "rx";
 }) {
-  const { visibleMedicines, authMode } = useStore();
-  const [source, setSource] = useState<"auto" | "api" | "demo">("auto");
-  const useApi = source === "api" || (source === "auto" && authMode === "api");
-
-  const [q, setQ] = useState(initialQuery);
+  const [q, setQ] = useState(initialQuery || initialGroup);
   const [kind, setKind] = useState<"all" | "otc" | "rx">(initialKind);
-  const [group, setGroup] = useState(initialGroup);
   const [priceRange, setPriceRange] = useState<PriceRange>("all");
   const [formFilter, setFormFilter] = useState<FormFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("default");
@@ -126,11 +113,11 @@ export function MedicineSearch({
   // Live API catalog state
   const [apiPage, setApiPage] = useState(0);
   const [apiData, setApiData] = useState<ApiMedicinePage | null>(null);
-  const [apiLoading, setApiLoading] = useState(false);
+  const [apiLoading, setApiLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!useApi) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setApiLoading(true);
@@ -157,40 +144,25 @@ export function MedicineSearch({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [useApi, q, kind, apiPage]);
+  }, [q, kind, apiPage, retry]);
 
-  const groups = useMemo(() => [...new Set(visibleMedicines.map((m) => m.group))], [visibleMedicines]);
-
-  const hasActiveFilters =
-    q.trim() !== "" || kind !== "all" || group !== "" || priceRange !== "all" || formFilter !== "all";
+  const hasActiveFilters = q.trim() !== "" || kind !== "all" || priceRange !== "all" || formFilter !== "all";
 
   function resetFilters() {
     setQ("");
     setKind("all");
-    setGroup("");
     setPriceRange("all");
     setFormFilter("all");
     setSortMode("default");
     setApiPage(0);
   }
 
-  const demoList = useMemo(() => {
-    const filtered = searchMedicines(q, visibleMedicines)
-      .filter((m) => kind === "all" || m.rx === (kind === "rx"))
-      .filter((m) => !group || m.group === group)
-      .filter((m) => matchPrice(m.price, priceRange))
-      .filter((m) => matchForm(m.form, formFilter));
-    if (sortMode === "price_asc") return [...filtered].sort((a, b) => a.price - b.price);
-    if (sortMode === "price_desc") return [...filtered].sort((a, b) => b.price - a.price);
-    return filtered;
-  }, [q, visibleMedicines, kind, group, priceRange, formFilter, sortMode]);
-
   const apiList = useMemo(() => {
     const items = (apiData?.items ?? [])
-      .filter((m) => matchPrice(Number(m.price), priceRange))
+      .filter((m) => priceRange === "all" || (m.price !== null && matchPrice(m.price, priceRange)))
       .filter((m) => matchForm(m.dosageForm, formFilter));
-    if (sortMode === "price_asc") return [...items].sort((a, b) => Number(a.price) - Number(b.price));
-    if (sortMode === "price_desc") return [...items].sort((a, b) => Number(b.price) - Number(a.price));
+    if (sortMode === "price_asc") return [...items].sort((a, b) => comparePrices(a.price, b.price, false));
+    if (sortMode === "price_desc") return [...items].sort((a, b) => comparePrices(a.price, b.price, true));
     return items;
   }, [apiData, priceRange, formFilter, sortMode]);
 
@@ -262,62 +234,31 @@ export function MedicineSearch({
         </div>
       </FilterAccordion>
 
-      {useApi ? (
-        <FilterAccordion title="Hoạt chất phổ biến (DAV)">
-          <div className="flex flex-wrap gap-1.5">
-            {POPULAR_KEYWORDS.map((kw) => {
-              const active = q.trim().toLowerCase() === kw.toLowerCase();
-              return (
-                <button
-                  key={kw}
-                  type="button"
-                  onClick={() => {
-                    setQ(active ? "" : kw);
-                    setApiPage(0);
-                  }}
-                  className={cx(
-                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                    active
-                      ? "border-pe-teal bg-pe-teal text-white"
-                      : "border-pe-border bg-pe-surface text-pe-ink hover:border-pe-teal hover:text-pe-teal",
-                  )}
-                >
-                  {kw}
-                </button>
-              );
-            })}
-          </div>
-        </FilterAccordion>
-      ) : (
-        <FilterAccordion title="Nhóm thuốc">
-          <div className="grid gap-1.5">
-            <button
-              type="button"
-              onClick={() => setGroup("")}
-              className={cx(
-                "rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition-colors",
-                !group ? "bg-pe-teal-soft text-pe-teal" : "text-pe-ink hover:bg-pe-surface",
-              )}
-            >
-              Mọi nhóm
-            </button>
-            {groups.map((g) => (
+      <FilterAccordion title="Hoạt chất phổ biến (DAV)">
+        <div className="flex flex-wrap gap-1.5">
+          {POPULAR_KEYWORDS.map((kw) => {
+            const active = q.trim().toLowerCase() === kw.toLowerCase();
+            return (
               <button
-                key={g}
+                key={kw}
                 type="button"
-                onClick={() => setGroup(group === g ? "" : g)}
+                onClick={() => {
+                  setQ(active ? "" : kw);
+                  setApiPage(0);
+                }}
                 className={cx(
-                  "rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors",
-                  group === g ? "bg-pe-teal-soft font-semibold text-pe-teal" : "text-pe-ink hover:bg-pe-surface",
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "border-pe-teal bg-pe-teal text-white"
+                    : "border-pe-border bg-pe-surface text-pe-ink hover:border-pe-teal hover:text-pe-teal",
                 )}
               >
-                {g}
+                {kw}
               </button>
-            ))}
-          </div>
-        </FilterAccordion>
-      )}
-
+            );
+          })}
+        </div>
+      </FilterAccordion>
       <FilterAccordion title="Dạng bào chế" defaultOpen={false}>
         <div className="space-y-1.5">
           {FORM_FILTERS.map((f) => (
@@ -354,34 +295,6 @@ export function MedicineSearch({
           </nav>
           <h1 className="text-2xl font-bold text-pe-ink sm:text-3xl">Danh mục &amp; Tra cứu thuốc</h1>
         </div>
-
-        <div className="inline-flex rounded-full border border-pe-border bg-white p-1 shadow-card">
-          <button
-            type="button"
-            aria-pressed={useApi}
-            onClick={() => {
-              setSource("api");
-              setApiPage(0);
-            }}
-            className={cx(
-              "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-              useApi ? "bg-pe-teal text-white" : "text-pe-muted hover:text-pe-ink",
-            )}
-          >
-            Dữ liệu máy chủ (DAV)
-          </button>
-          <button
-            type="button"
-            aria-pressed={!useApi}
-            onClick={() => setSource("demo")}
-            className={cx(
-              "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-              !useApi ? "bg-pe-amber-soft text-pe-amber" : "text-pe-muted hover:text-pe-ink",
-            )}
-          >
-            Dữ liệu mẫu
-          </button>
-        </div>
       </div>
 
       {/* Dải 6 danh mục con chọn nhanh */}
@@ -394,7 +307,6 @@ export function MedicineSearch({
               type="button"
               onClick={() => {
                 setQ(active ? "" : cat.q);
-                setGroup("");
                 setApiPage(0);
               }}
               className={cx(
@@ -449,15 +361,8 @@ export function MedicineSearch({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-pe-ink">Danh sách thuốc</h2>
-                <Badge tone={useApi ? "teal" : "amber"}>
-                  {useApi ? "Kết nối API" : "Dữ liệu minh họa"}
-                </Badge>
                 <span aria-live="polite" className="text-xs text-pe-muted">
-                  {useApi
-                    ? apiLoading
-                      ? "Đang tìm..."
-                      : `${apiList.length} sản phẩm (trang ${apiPage + 1})`
-                    : `${demoList.length} sản phẩm`}
+                  {apiLoading ? "Đang tìm..." : `${apiList.length} sản phẩm (trang ${apiPage + 1})`}
                 </span>
                 {q.trim() && (
                   <button
@@ -510,139 +415,127 @@ export function MedicineSearch({
             </p>
           </div>
 
-          {useApi ? (
-            <div className="space-y-4">
-              {apiError && (
-                <Notice tone="danger" title="Không tải được danh mục máy chủ">
-                  <p className="text-sm">{apiError}</p>
-                  <button
-                    type="button"
-                    className="btn btn-outline mt-3 min-h-9 text-sm"
-                    onClick={() => setSource("demo")}
-                  >
-                    Chuyển sang xem dữ liệu mẫu
-                  </button>
-                </Notice>
-              )}
+          <div className="space-y-4">
+            {apiError && (
+              <Notice tone="danger" title="Không tải được danh mục máy chủ">
+                <p className="text-sm">{apiError}</p>
+                <button
+                  type="button"
+                  className="btn btn-outline mt-3 min-h-9 text-sm"
+                  onClick={() => setRetry((n) => n + 1)}
+                >
+                  Thử lại
+                </button>
+              </Notice>
+            )}
 
-              {apiList.length > 0 ? (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-                    {apiList.map((med) => {
-                      const packshot = packshotForMedicine(
-                        med.prescription ? "Thuốc kê đơn" : null,
-                        med.prescription,
-                        med.name,
-                      );
-                      return (
-                        <article
-                          key={med.id}
-                          className="group flex flex-col overflow-hidden rounded-card border border-pe-border bg-white p-3 shadow-card transition-colors hover:border-pe-teal sm:p-4"
+            {apiList.length > 0 ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+                  {apiList.map((med) => {
+                    const packshot = packshotForMedicine(
+                      med.prescription ? "Thuốc kê đơn" : null,
+                      med.prescription,
+                      med.name,
+                    );
+                    return (
+                      <article
+                        key={med.id}
+                        className="group flex flex-col overflow-hidden rounded-card border border-pe-border bg-white p-3 shadow-card transition-colors hover:border-pe-teal sm:p-4"
+                      >
+                        <Link
+                          href={`/medicines/${med.slug}`}
+                          className="relative block aspect-[16/10] overflow-hidden rounded-xl border border-pe-border/60 bg-white"
                         >
+                          <SafeImage
+                            src={packshot}
+                            alt={`Ảnh minh họa cho ${med.name}`}
+                            bleed
+                            className="h-full w-full"
+                            imgClassName="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
+                            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                          />
+                          <span className="absolute top-2 left-2">
+                            <RxBadge rx={med.prescription} />
+                          </span>
+                        </Link>
+                        <div className="mt-3 flex flex-1 flex-col">
+                          <h3 className="line-clamp-2 min-h-[44px] text-[15px] leading-[1.4] font-medium text-pe-ink sm:text-base">
+                            <Link
+                              href={`/medicines/${med.slug}`}
+                              className="hover:text-pe-teal hover:underline"
+                            >
+                              {med.name}
+                            </Link>
+                          </h3>
+                          {med.prescription ? (
+                            <p className="mt-1.5 text-sm leading-[1.3] font-semibold text-pe-amber">
+                              Cần tư vấn dược sĩ
+                            </p>
+                          ) : (
+                            <p className="mt-1.5 text-lg leading-[1.2] font-bold text-pe-ink tabular-nums sm:text-xl">
+                              {money(med.price)}
+                            </p>
+                          )}
+                          <div className="mt-1.5 mb-3.5 flex flex-wrap items-center gap-1.5">
+                            {med.packageSize && (
+                              <span className="rounded-md bg-pe-surface px-2.5 py-0.5 text-xs leading-[1.3] font-medium text-pe-muted">
+                                {med.packageSize}
+                              </span>
+                            )}
+                            {med.registrationNumber && (
+                              <span className="truncate text-xs leading-[1.3] text-pe-muted">
+                                SĐK: {med.registrationNumber}
+                              </span>
+                            )}
+                          </div>
                           <Link
                             href={`/medicines/${med.slug}`}
-                            className="relative block aspect-[16/10] overflow-hidden rounded-xl border border-pe-border/60 bg-white"
-                          >
-                            <SafeImage
-                              src={packshot}
-                              alt={`Ảnh minh họa cho ${med.name}`}
-                              bleed
-                              className="h-full w-full"
-                              imgClassName="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
-                              sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                            />
-                            <span className="absolute top-2 left-2">
-                              <RxBadge rx={med.prescription} />
-                            </span>
-                          </Link>
-                          <div className="mt-3 flex flex-1 flex-col">
-                            <h3 className="line-clamp-2 min-h-[44px] text-[15px] leading-[1.4] font-medium text-pe-ink sm:text-base">
-                              <Link href={`/medicines/${med.slug}`} className="hover:text-pe-teal hover:underline">
-                                {med.name}
-                              </Link>
-                            </h3>
-                            {med.prescription ? (
-                              <p className="mt-1.5 text-sm leading-[1.3] font-semibold text-pe-amber">
-                                Cần tư vấn dược sĩ
-                              </p>
-                            ) : (
-                              <p className="mt-1.5 text-lg leading-[1.2] font-bold text-pe-ink tabular-nums sm:text-xl">
-                                {money(Number(med.price))}
-                              </p>
+                            className={cx(
+                              "btn mt-auto min-h-11 w-full justify-center rounded-full text-[15px] leading-[1.2] font-semibold",
+                              med.prescription ? "btn-prescription" : "btn-primary",
                             )}
-                            <div className="mt-1.5 mb-3.5 flex flex-wrap items-center gap-1.5">
-                              {med.packageSize && (
-                                <span className="rounded-md bg-pe-surface px-2.5 py-0.5 text-xs leading-[1.3] font-medium text-pe-muted">
-                                  {med.packageSize}
-                                </span>
-                              )}
-                              {med.registrationNumber && (
-                                <span className="truncate text-xs leading-[1.3] text-pe-muted">
-                                  SĐK: {med.registrationNumber}
-                                </span>
-                              )}
-                            </div>
-                            <Link
-                              href={med.prescription ? "/submit-prescription" : `/medicines/${med.slug}`}
-                              className={cx(
-                                "btn mt-auto min-h-11 w-full justify-center rounded-full text-[15px] leading-[1.2] font-semibold",
-                                med.prescription ? "btn-prescription" : "btn-primary",
-                              )}
-                            >
-                              {med.prescription ? "Gửi đơn thuốc" : "Chọn mua"}
-                            </Link>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
+                          >
+                            Xem điều kiện đặt
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
 
-                  <div className="flex items-center justify-between pt-2">
-                    <button
-                      type="button"
-                      disabled={apiPage === 0 || apiLoading}
-                      onClick={() => setApiPage((p) => Math.max(0, p - 1))}
-                      className="btn btn-outline min-h-10 rounded-full px-4 text-sm"
-                    >
-                      <ChevronLeft aria-hidden className="size-4" /> Trang trước
-                    </button>
-                    <span className="text-sm text-pe-muted tabular-nums">Trang {apiPage + 1}</span>
-                    <button
-                      type="button"
-                      disabled={!apiData?.hasNext || apiLoading}
-                      onClick={() => setApiPage((p) => p + 1)}
-                      className="btn btn-outline min-h-10 rounded-full px-4 text-sm"
-                    >
-                      Trang sau <ChevronRight aria-hidden className="size-4" />
-                    </button>
-                  </div>
-                </>
-              ) : (
-                !apiLoading &&
-                !apiError && (
-                  <Empty title="Chưa có thuốc phù hợp bộ lọc">
-                    <p>Thử từ khóa khác hoặc bấm đặt lại bộ lọc.</p>
-                    <button type="button" onClick={resetFilters} className="btn btn-outline mt-4 rounded-full">
-                      Xóa bộ lọc
-                    </button>
-                  </Empty>
-                )
-              )}
-            </div>
-          ) : demoList.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {demoList.map((m) => (
-                <MedicineCard key={m.slug} med={m} />
-              ))}
-            </div>
-          ) : (
-            <Empty title={`Không thấy thuốc nào khớp "${q || group}"`}>
-              <p>Thử xóa bộ lọc, gõ tên hoạt chất in trên vỏ hộp, hoặc hỏi dược sĩ.</p>
-              <button type="button" className="btn btn-outline mt-4 rounded-full" onClick={resetFilters}>
-                Xóa bộ lọc
-              </button>
-            </Empty>
-          )}
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    disabled={apiPage === 0 || apiLoading}
+                    onClick={() => setApiPage((p) => Math.max(0, p - 1))}
+                    className="btn btn-outline min-h-10 rounded-full px-4 text-sm"
+                  >
+                    <ChevronLeft aria-hidden className="size-4" /> Trang trước
+                  </button>
+                  <span className="text-sm text-pe-muted tabular-nums">Trang {apiPage + 1}</span>
+                  <button
+                    type="button"
+                    disabled={!apiData?.hasNext || apiLoading}
+                    onClick={() => setApiPage((p) => p + 1)}
+                    className="btn btn-outline min-h-10 rounded-full px-4 text-sm"
+                  >
+                    Trang sau <ChevronRight aria-hidden className="size-4" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              !apiLoading &&
+              !apiError && (
+                <Empty title="Chưa có thuốc phù hợp bộ lọc">
+                  <p>Thử từ khóa khác hoặc bấm đặt lại bộ lọc.</p>
+                  <button type="button" onClick={resetFilters} className="btn btn-outline mt-4 rounded-full">
+                    Xóa bộ lọc
+                  </button>
+                </Empty>
+              )
+            )}
+          </div>
         </div>
       </div>
     </div>
