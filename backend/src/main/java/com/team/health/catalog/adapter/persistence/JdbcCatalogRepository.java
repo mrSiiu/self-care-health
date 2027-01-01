@@ -2,9 +2,13 @@ package com.team.health.catalog.adapter.persistence;
 
 import com.team.health.catalog.application.CatalogRepository;
 import com.team.health.catalog.application.CatalogService.*;
+import com.team.health.catalog.application.MedicineSuggestions.Matchable;
+import com.team.health.catalog.domain.MedicineMatcher;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -54,6 +58,20 @@ class JdbcCatalogRepository implements CatalogRepository {
       FROM thuoc_hoat_chat th JOIN hoat_chat h ON h.id = th.hoat_chat_id
       WHERE th.thuoc_id = :id ORDER BY h.ten
       """).param("id", id).query(Ingredient.class).list();
+  }
+
+  @Override
+  public List<Matchable> matchable() {
+    record Row(UUID medicine, String name, String internationalName, String strength) {}
+    Map<UUID, List<MedicineMatcher.Ingredient>> ingredients = db.sql("""
+      SELECT th.thuoc_id AS medicine, h.ten AS name, h.ten_quoc_te AS international_name, th.ham_luong AS strength
+      FROM thuoc_hoat_chat th JOIN hoat_chat h ON h.id = th.hoat_chat_id ORDER BY h.ten
+      """).query(Row.class).list().stream().collect(Collectors.groupingBy(Row::medicine,
+        Collectors.mapping(r -> new MedicineMatcher.Ingredient(r.name(), r.internationalName(), r.strength()),
+            Collectors.toList())));
+    return db.sql(FIELDS + " ORDER BY t.ten, t.id").query(Medicine.class).list().stream()
+        .filter(medicine -> ingredients.containsKey(medicine.id()))
+        .map(medicine -> new Matchable(medicine, ingredients.get(medicine.id()))).toList();
   }
 
   @Override

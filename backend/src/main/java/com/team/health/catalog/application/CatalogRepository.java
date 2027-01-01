@@ -12,6 +12,9 @@ public interface CatalogRepository {
 
   List<Ingredient> ingredients(UUID id);
 
+  /** Toàn bộ thuốc có hoạt chất, để so tên trên đơn. */
+  List<MedicineSuggestions.Matchable> matchable();
+
   List<SaleUnit> units(UUID id);
   List<Branch> branches();
 }

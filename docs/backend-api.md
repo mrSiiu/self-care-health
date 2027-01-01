@@ -113,6 +113,8 @@ Trạng thái trong tủ thuốc gồm `DANG_DUNG`, `DU_TRU` và `DA_HET`. Danh 
 - `GET /me/consultations?page=0` liệt kê phiên của khách. `POST /me/consultations` mở yêu cầu tư vấn bằng `{"text":"..."}`.
 - Khách và dược sĩ đã nhận phiên đọc chi tiết qua `GET /me/consultations/{id}` và `GET /pharmacist/consultations/{id}`. Hai phía gửi `{"text":"..."}` qua `POST .../{id}/messages`. Dược sĩ đóng phiên bằng `POST /pharmacist/consultations/{id}/close`.
 - `POST /pharmacist/prescriptions/{id}/safety-check` nhận `version` và `medicineIds`. Dược sĩ đang giữ đơn xem các hoạt chất khớp hồ sơ dị ứng hoặc xuất hiện trong nhiều thuốc.
+- `POST /pharmacist/medicine-suggestions` nhận `{"names":["Amoxicilin (Fabamox 500) 500mg"]}`, tối đa 50 tên, chỉ dành cho dược sĩ. Mỗi tên trả tối đa 5 thuốc kèm hoạt chất, hàm lượng, dạng bào chế và `match`: `DUNG_TEN_THUOC` hoặc `CUNG_HOAT_CHAT` (thuốc thay thế, cần khách đồng ý). API bỏ qua khác biệt cách viết nhưng không gợi ý thuốc khác hoạt chất, khác hàm lượng hoặc khi tên trên đơn không ghi rõ hàm lượng. Dược sĩ tự chọn, API không sửa đơn.
+- Khi duyệt, dòng có số lượng lớn hơn 0 phải có thuốc đã khớp. Câu báo lỗi nêu tên các dòng còn thiếu.
 - Khách mời bác sĩ đã xác minh bằng `POST /me/shares` với `doctorId`, xem danh sách bằng `GET /me/shares` và rút đồng ý bằng `DELETE /me/shares/{doctorId}`.
 - Bác sĩ nhận lời mời bằng `POST /doctor/shares/{patientId}/accept`. `GET /doctor/patients` và `GET /doctor/patients/{patientId}/report` chỉ trả hồ sơ có đồng ý còn hiệu lực. Lượt đọc báo cáo được ghi nhật ký.
 

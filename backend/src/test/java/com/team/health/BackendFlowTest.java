@@ -617,6 +617,42 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     return call(HttpMethod.POST, "/me/orders", account, checkout, UUID.randomUUID()).getStatusCode().value();
   }
 
+  @Test
+  void suggestsCatalogMedicinesOnlyToPharmacists() {
+    String mark = "Hoatchat" + UUID.randomUUID().toString().replaceAll("[^a-z]", "");
+    UUID ingredient = insert("INSERT INTO hoat_chat(ten) VALUES (?) RETURNING id", mark);
+    UUID medicine = newMedicine();
+    db.update("INSERT INTO thuoc_hoat_chat(thuoc_id, hoat_chat_id, ham_luong) VALUES (?, ?, '500mg')", medicine, ingredient);
+    var request = Map.of("names", List.of(mark.toUpperCase() + " (Tên khác) 0,5g", mark + " 250mg"));
+    String path = "/pharmacist/medicine-suggestions";
+    assertThat(call(HttpMethod.POST, path, null, request, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(call(HttpMethod.POST, path, account(), request, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+    var staff = pharmacist();
+    assertThat(call(HttpMethod.POST, path, staff, Map.of("names", List.of()), null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    var found = body(call(HttpMethod.POST, path, staff, request, null), HttpStatus.OK);
+    assertThat(found.at("/0/items")).hasSize(1);
+    assertThat(found.at("/0/items/0/medicine/id").asText()).isEqualTo(medicine.toString());
+    assertThat(found.at("/0/items/0/match").asText()).isEqualTo("CUNG_HOAT_CHAT");
+    assertThat(found.at("/0/items/0/ingredients/0/strength").asText()).isEqualTo("500mg");
+    assertThat(found.at("/1/items")).isEmpty();
+  }
+
+  @Test
+  void namesUnmatchedLineWhenApproving() {
+    var staff = pharmacist();
+    var customer = account();
+    UUID rx = newPrescription(customer);
+    UUID line = review(staff, customer, rx, null, 3, false);
+    var item = new java.util.HashMap<String, Object>(Map.of("lineId", line, "quantity", 3));
+    item.put("medicineId", null);
+    var refused = call(HttpMethod.POST, "/pharmacist/prescriptions/" + rx + "/decision", staff,
+        Map.of("version", 2, "status", "DA_DUYET", "items", List.of(item)), null);
+    assertThat(body(refused, HttpStatus.BAD_REQUEST).get("detail").asText()).contains("Chưa khớp thuốc", "\"Mẫu\"");
+    assertThat(db.queryForObject("SELECT trang_thai FROM don_thuoc WHERE id = ?", String.class, rx)).isEqualTo("CHO_DUYET");
+    decide(staff, rx, line, newMedicine(), 3);
+  }
+
   private Account pharmacist() {
     var staff = account();
     db.update("UPDATE nguoi_dung SET vai_tro = 'DUOC_SI', da_xac_minh = true WHERE id = ?", staff.id());

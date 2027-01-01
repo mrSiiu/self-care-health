@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -209,17 +210,27 @@ public class PrescriptionService {
       throw conflict("Đơn bác sĩ cần có ngày kê trước khi duyệt.");
     }
     var current = repository.listLines(header).stream().collect(Collectors.toMap(Line::id, Function.identity()));
+    var unmatched = items.stream().filter(item -> item.quantity() > 0 && item.medicineId() == null)
+        .map(item -> current.get(item.lineId())).filter(Objects::nonNull).map(line -> '"' + line.name() + '"').distinct().toList();
+    if (!unmatched.isEmpty()) {
+      throw badRequest("Chưa khớp thuốc cho dòng " + String.join(", ", unmatched)
+          + ". Hãy chọn thuốc hoặc đặt số lượng duyệt bằng 0.");
+    }
     boolean corrected = false;
     var lines = new HashSet<UUID>();
     for (var item : items) {
-      if (!lines.add(item.lineId()) || (item.quantity() > 0 && item.medicineId() == null)) {
-        throw badRequest("Dòng duyệt bị trùng hoặc thiếu thuốc đã xác định.");
+      var line = current.get(item.lineId());
+      if (line == null) {
+        throw conflict("Dòng thuốc không thuộc đơn này.");
+      }
+      if (!lines.add(item.lineId())) {
+        throw badRequest("Dòng \"%s\" bị gửi trùng.".formatted(line.name()));
       }
       int changed = repository.approveLine(id, item);
       if (changed != 1) {
-        throw conflict("Dòng thuốc không hợp lệ hoặc số lượng vượt quá đơn.");
+        throw conflict("Dòng \"%s\": thuốc không hợp lệ hoặc số lượng duyệt vượt quá đơn.".formatted(line.name()));
       }
-      corrected |= correctInstruction(current.get(item.lineId()), item);
+      corrected |= correctInstruction(line, item);
     }
     if (corrected) {
       audit(pharmacist, header.owner(), "SUA_CACH_DUNG_DON_THUOC");
