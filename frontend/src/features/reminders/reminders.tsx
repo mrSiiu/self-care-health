@@ -1,214 +1,163 @@
 "use client";
 
-import { images } from "@/assets/images";
-import { Check, Plus, Trash2, Undo2 } from "@/components/ui/icons";
-import { useState } from "react";
-import { Badge, Banner, Card, Empty, Field, Notice, Toggle } from "@/components/ui";
-import { CITIES, getMedicine } from "@/mocks";
-import { newId } from "@/lib/id";
+import { useCallback, useState } from "react";
+import { ResourceStatus } from "@/components/layout/resource-status";
+import { Card, Field, PageHeader } from "@/components/ui";
+import {
+  apiCreateSchedule,
+  apiErrorMessage,
+  apiListDoses,
+  apiTakeDose,
+  type ApiPrescriptionView,
+} from "@/lib/api-client";
+import { useApiResource } from "@/lib/use-api-resource";
+import { addDays } from "@/lib/utils";
 import { useStore } from "@/store";
-import type { Reminder } from "@/types";
-import { useNow } from "@/lib/use-now";
-import { convertTime, cx, dayShiftLabel } from "@/lib/utils";
-
-const VN = "Asia/Ho_Chi_Minh";
+import { TimezoneTool } from "./timezone-tool";
 
 export function Reminders() {
-  const { reminders, cabinet, timezone, patch, notify } = useStore();
-  const now = useNow();
-  const [form, setForm] = useState({ slug: "", time: "08:00", usage: "" });
-  const list = [...reminders].sort((a, b) => a.time.localeCompare(b.time));
-  const update = (id: string, p: Partial<Reminder>) =>
-    patch((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
-  const slugs = [...new Set(cabinet.map((c) => c.slug))];
-  const done = list.filter((r) => r.on && r.today === "taken").length;
-  const on = list.filter((r) => r.on).length;
+  const { profile, apiToken } = useStore();
+  if (!apiToken || !profile.data) return <ResourceStatus {...profile} />;
+  return <DoseList key={apiToken} token={apiToken} zone={profile.data.zone} />;
+}
 
-  function add(e: React.FormEvent) {
-    e.preventDefault();
-    patch((s) => ({
-      reminders: [
-        ...s.reminders,
-        {
-          id: newId("n"),
-          slug: form.slug,
-          time: form.time,
-          usage: form.usage.trim(),
-          on: true,
-          today: "pending",
-        },
-      ],
-    }));
-    notify("Đã thêm giờ nhắc");
-    setForm({ slug: "", time: "08:00", usage: "" });
+function DoseList({ token, zone }: { token: string; zone: string }) {
+  const [from, setFrom] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: zone }));
+  const [to, setTo] = useState(() => addDays(from, 6));
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(() => apiListDoses(token, from, to), [token, from, to]);
+  const valid = Boolean(from && to && to >= from && to <= addDays(from, 92));
+  const doses = useApiResource(valid ? load : null);
+  async function take(id: string) {
+    setBusy(id);
+    setError("");
+    try {
+      await apiTakeDose(token, id);
+      doses.reload();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setBusy("");
+    }
   }
-
   return (
     <>
-      <Banner
-        title="Lịch nhắc uống thuốc"
-        desc={`Hôm nay đã uống ${done} trong ${on} lần. Giờ nhắc tính theo nơi bạn đang ở.`}
-        image={images.step_reminder}
-        alt="Điện thoại hiện nhắc giờ uống thuốc buổi sáng"
-      />
-      <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card>
-          <h2 className="text-xl font-semibold">Hôm nay</h2>
-          {!list.length && (
-            <div className="mt-4">
-              <Empty title="Chưa có giờ nhắc">
-                <p>Thêm giờ nhắc cho thuốc trong tủ của bạn.</p>
-              </Empty>
+      <PageHeader title="Lịch nhắc uống thuốc" desc={`Lịch theo ngày đã lưu. Múi giờ hiển thị ${zone}.`} />
+      <Card className="grid gap-3 sm:grid-cols-2">
+        <Field label="Từ ngày">
+          <input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label="Đến ngày">
+          <input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+      </Card>
+      {!valid && <p role="alert">Chọn khoảng thời gian từ 1 đến 93 ngày.</p>}
+      <ResourceStatus {...doses} />
+      {error && (
+        <p role="alert" className="text-pe-danger">
+          {error}
+        </p>
+      )}
+      {doses.data?.length === 0 && (
+        <p>Chưa có liều trong khoảng này. Bạn có thể tạo lịch từ đơn đã xác nhận trong ví đơn thuốc.</p>
+      )}
+      <div className="my-4 grid gap-3">
+        {doses.data?.map((dose) => (
+          <Card key={dose.id} className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <strong>{dose.medicine}</strong>
+              {dose.dosePerTime && <p>{dose.dosePerTime}</p>}
+              {dose.usage && <p>{dose.usage}</p>}
+              <p>{new Date(dose.dueAt).toLocaleString("vi-VN", { timeZone: zone })}</p>
             </div>
-          )}
-          <ul className="mt-2 divide-y divide-pe-border">
-            {list.map((r) => {
-              const name = getMedicine(r.slug)?.name ?? "Thuốc";
-              const vn = now && timezone !== VN ? convertTime(r.time, timezone, VN, now) : null;
-              return (
-                <li key={r.id} className={cx("py-5", !r.on && "text-pe-muted")}>
-                  <div className="flex flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap">
-                    <div className="w-24 shrink-0">
-                      <p
-                        className={cx("text-3xl leading-9 font-bold tabular-nums", r.on && "text-pe-teal")}
-                      >
-                        {r.time}
-                      </p>
-                      {vn && (
-                        <p className="text-sm text-pe-muted">
-                          Việt Nam {vn.time}
-                          {vn.dayShift !== 0 && `, ${dayShiftLabel(vn.dayShift)}`}
-                        </p>
-                      )}
-                    </div>
-                    <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
-                      <p className="text-lg font-semibold">{name}</p>
-                      <p>{r.usage}</p>
-                      {r.on && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          {r.today === "pending" ? (
-                            <>
-                              <button
-                                className="btn btn-teal"
-                                onClick={() => update(r.id, { today: "taken" })}
-                              >
-                                <Check aria-hidden className="size-5" /> Đã uống
-                              </button>
-                              <button
-                                className="btn btn-quiet"
-                                onClick={() => update(r.id, { today: "skipped" })}
-                              >
-                                Bỏ qua lần này
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <Badge
-                                tone={r.today === "taken" ? "teal" : "gray"}
-                                icon={r.today === "taken" ? Check : undefined}
-                              >
-                                {r.today === "taken" ? "Đã uống" : "Đã bỏ qua"}
-                              </Badge>
-                              <button
-                                className="btn btn-quiet"
-                                onClick={() => update(r.id, { today: "pending" })}
-                              >
-                                <Undo2 aria-hidden className="size-5" /> Hoàn tác
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="ml-auto flex items-center gap-2">
-                      <Toggle
-                        checked={r.on}
-                        onChange={(v) => update(r.id, { on: v })}
-                        label={`Nhắc ${name} lúc ${r.time}`}
-                      />
-                      <button
-                        aria-label={`Xóa giờ nhắc ${name} lúc ${r.time}`}
-                        className="grid size-10 place-items-center rounded-field text-pe-muted hover:bg-pe-teal-soft"
-                        onClick={() =>
-                          patch((s) => ({ reminders: s.reminders.filter((x) => x.id !== r.id) }))
-                        }
-                      >
-                        <Trash2 aria-hidden className="size-5" />
-                      </button>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <Notice tone="amber" title="Lỡ quên một lần?">
-            Không tự uống gấp đôi để bù. Xem hướng dẫn trên đơn hoặc hỏi dược sĩ.
-          </Notice>
-        </Card>
-
-        <div className="grid gap-6">
-          <Card>
-            <h2 className="text-xl font-semibold">Bạn đang ở đâu?</h2>
-            <Field label="Múi giờ nhắc" className="mt-4">
-              <select
-                className="field"
-                value={timezone}
-                onChange={(e) => patch(() => ({ timezone: e.target.value }))}
-              >
-                {CITIES.map((c) => (
-                  <option key={c.tz} value={c.tz}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <p className="mt-3 text-pe-muted">
-              Đổi nơi ở không tự dời giờ uống. Hỏi bác sĩ hoặc dược sĩ trước khi chuyển lịch sang múi giờ mới.
-            </p>
-          </Card>
-          <Card>
-            <form onSubmit={add} className="grid gap-4">
-              <h2 className="text-xl font-semibold">Thêm giờ nhắc</h2>
-              <Field label="Thuốc trong tủ">
-                <select
-                  required
-                  className="field"
-                  value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                >
-                  <option value="">Chọn thuốc</option>
-                  {slugs.map((s) => (
-                    <option key={s} value={s}>
-                      {getMedicine(s)?.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Giờ uống">
-                <input
-                  required
-                  type="time"
-                  className="field"
-                  value={form.time}
-                  onChange={(e) => setForm({ ...form, time: e.target.value })}
-                />
-              </Field>
-              <Field label="Cách dùng" hint="Chép đúng như trên đơn hoặc nhãn thuốc.">
-                <input
-                  required
-                  pattern=".*\S.*"
-                  className="field"
-                  value={form.usage}
-                  onChange={(e) => setForm({ ...form, usage: e.target.value })}
-                />
-              </Field>
-              <button className="btn btn-primary">
-                <Plus aria-hidden className="size-5" /> Thêm giờ nhắc
+            {dose.takenAt ? (
+              <span>Đã uống</span>
+            ) : (
+              <button className="btn btn-outline" disabled={!!busy} onClick={() => void take(dose.id)}>
+                Đánh dấu đã uống
               </button>
-            </form>
+            )}
           </Card>
-        </div>
+        ))}
       </div>
+      <TimezoneTool />
     </>
+  );
+}
+
+export function ScheduleForm({ token, prescription }: { token: string; prescription: ApiPrescriptionView }) {
+  const [lineId, setLine] = useState("");
+  const [start, setStart] = useState("");
+  const [days, setDays] = useState("1");
+  const [times, setTimes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await apiCreateSchedule(token, prescription.id, {
+        lineId,
+        start,
+        days: Number(days),
+        times: times.split(",").map((time) => time.trim()),
+      });
+      setFeedback({ text: "Đã tạo lịch uống thuốc.", error: false });
+    } catch (failure) {
+      setFeedback({ text: apiErrorMessage(failure), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!prescription.items.length) return null;
+  return (
+    <form onSubmit={save} className="space-y-3 rounded-card border border-pe-border p-4">
+      <h3 className="font-bold">Tạo lịch uống</h3>
+      <Field label="Dòng thuốc">
+        <select className="field" required value={lineId} onChange={(e) => setLine(e.target.value)}>
+          <option value="">Chọn thuốc</option>
+          {prescription.items.map((line) => (
+            <option key={line.id} value={line.id}>
+              {line.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Ngày bắt đầu">
+        <input
+          type="date"
+          required
+          className="field"
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </Field>
+      <Field label="Số ngày">
+        <input
+          type="number"
+          required
+          min="1"
+          max="90"
+          className="field"
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        />
+      </Field>
+      <Field label="Giờ uống theo đơn, cách nhau bằng dấu phẩy (HH:mm)">
+        <input
+          required
+          maxLength={42}
+          className="field"
+          value={times}
+          onChange={(e) => setTimes(e.target.value)}
+        />
+      </Field>
+      {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+      <button className="btn btn-primary" disabled={busy}>
+        Tạo lịch
+      </button>
+    </form>
   );
 }

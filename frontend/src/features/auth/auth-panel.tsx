@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Badge, Notice } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import {
   CheckCircle2,
-  ChevronDown,
   Eye,
   EyeOff,
   KeyRound,
@@ -19,9 +18,8 @@ import {
 import { ROLES, landingPath } from "@/config/nav";
 import { ApiError, apiCheckHealth, apiLogin, apiRegister } from "@/lib/api-client";
 import { cx } from "@/lib/utils";
-import { DEMO_LOGINS, DEMO_PASSWORD, PROFILE } from "@/mocks";
 import { mapBackendRole, useStore } from "@/store";
-import type { Account, Role } from "@/types";
+import type { Role } from "@/types";
 import { AccountAvatar } from "./account-avatar";
 import {
   evaluatePasswordStrength,
@@ -33,16 +31,6 @@ import {
 
 export type AuthModeTab = "login" | "register";
 type BackendStatus = "checking" | "online" | "offline";
-
-/** Lý do tài khoản demo chưa vào được; `null` là vào được */
-function blockedReason(a: Account) {
-  if (a.state === "pending_verification")
-    return "Tài khoản đang chờ quản trị viên xác minh chứng chỉ hành nghề. Bạn sẽ đăng nhập được sau khi xác minh xong.";
-  if (a.state === "suspended") return "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.";
-  if (a.role === "customer" && a.name !== PROFILE.name)
-    return `Tài khoản này chưa có dữ liệu minh họa. Hãy dùng tài khoản của ${PROFILE.name}.`;
-  return null;
-}
 
 function buildAuthHref(mode: AuthModeTab, nextPath: string | null) {
   const base = mode === "register" ? "/register" : "/login";
@@ -113,7 +101,7 @@ export function AuthPanel({
   onClose,
   onSuccess,
 }: AuthPanelProps) {
-  const { accounts, account, authMode, signIn, signInApi, signOut } = useStore();
+  const { account, signInApi, signOut } = useStore();
   const router = useRouter();
 
   const [drawerMode, setDrawerMode] = useState<AuthModeTab>(initialMode);
@@ -132,7 +120,6 @@ export function AuthPanel({
   const [registerErrors, setRegisterErrors] = useState<RegisterFieldErrors>({});
   const [nextPath, setNextPath] = useState<string | null>(null);
   const [backendStatus, setBackendStatus] = useState<BackendStatus>("checking");
-  const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -156,11 +143,6 @@ export function AuthPanel({
 
   const strength = evaluatePasswordStrength(password);
   const confirmMatched = confirmPassword.length > 0 && confirmPassword === password;
-  const demos = DEMO_LOGINS.flatMap(({ id, desc }) => {
-    const a = accounts.find((x) => x.id === id);
-    return a ? [{ a, desc }] : [];
-  });
-
   function switchDrawerMode(next: AuthModeTab) {
     setDrawerMode(next);
     setError("");
@@ -175,13 +157,6 @@ export function AuthPanel({
       return;
     }
     router.push(landingPath(role, new URLSearchParams(window.location.search).get("next")));
-  }
-
-  function enterDemo(a: Account) {
-    const reason = blockedReason(a);
-    if (reason) return setError(reason);
-    signIn(a);
-    finishAuth(a.role);
   }
 
   async function submitAuth(e: React.FormEvent) {
@@ -289,9 +264,6 @@ export function AuthPanel({
                 <p className="truncate text-sm font-semibold text-pe-ink">{account.name}</p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                   <span className="truncate text-xs text-pe-muted">{ROLES[account.role].label}</span>
-                  <Badge tone={authMode === "api" ? "teal" : "amber"}>
-                    {authMode === "api" ? "API" : "Demo"}
-                  </Badge>
                 </div>
               </div>
             </div>
@@ -604,52 +576,6 @@ export function AuthPanel({
           </p>
         </form>
 
-        {/* Mục tài khoản demo gọn phía dưới */}
-        <div className="mt-6 border-t border-pe-border pt-4">
-          <button
-            type="button"
-            onClick={() => setDemoOpen((v) => !v)}
-            aria-expanded={demoOpen}
-            className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-pe-muted hover:text-pe-teal"
-          >
-            <span className="inline-flex items-center gap-2">
-              Hoặc dùng nhanh tài khoản demo
-              <Badge tone="amber">Dữ liệu minh họa</Badge>
-            </span>
-            <ChevronDown
-              aria-hidden
-              className={cx("size-4 shrink-0 transition-transform", demoOpen && "rotate-180")}
-            />
-          </button>
-
-          {demoOpen && (
-            <div className="mt-3 space-y-2.5">
-              <p className="text-xs text-pe-muted">
-                Chế độ minh họa cục bộ trên trình duyệt. Mật khẩu chung:{" "}
-                <strong className="text-pe-ink">{DEMO_PASSWORD}</strong>.
-              </p>
-              <ul className="grid gap-2">
-                {demos.map(({ a, desc }) => (
-                  <li key={a.id}>
-                    <button
-                      type="button"
-                      onClick={() => enterDemo(a)}
-                      className="flex w-full items-center gap-3 rounded-field border border-pe-border p-2.5 text-left transition-colors hover:border-pe-teal hover:bg-pe-teal-soft"
-                    >
-                      <AccountAvatar a={a} />
-                      <span className="min-w-0 flex-1">
-                        <strong className="block truncate text-xs font-semibold text-pe-ink">
-                          {ROLES[a.role].label}: {a.name}
-                        </strong>
-                        <span className="block truncate text-xs text-pe-muted">{desc}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

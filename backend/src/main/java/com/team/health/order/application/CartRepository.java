@@ -8,6 +8,7 @@ public interface CartRepository {
   List<CartLine> lines(UUID owner);
   List<Pending> pending(UUID owner);
   List<OfferLine> offers(UUID owner);
+  List<OfferLine> otcOptions(UUID owner, UUID medicine);
   void save(UUID owner, UUID line, Selection selection);
   void remove(UUID owner, UUID line);
   void removeOrdered(UUID owner, UUID order);

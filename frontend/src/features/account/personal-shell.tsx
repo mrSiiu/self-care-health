@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Badge, Card, Empty, Notice } from "@/components/ui";
+import { Card, Empty, Notice } from "@/components/ui";
 import {
   ChevronRight,
   LogOut,
-  RotateCcw,
   ShieldCheck,
   Users,
 } from "@/components/ui/icons";
@@ -20,8 +19,7 @@ import { findPersonalNav, isPersonalNavActive, PERSONAL_NAV } from "./nav-items"
 export function PersonalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { account, authMode, ready, signOut, reset, orders, prescriptions, addresses, reminders } =
-    useStore();
+  const { account, ready, signOut } = useStore();
 
   if (!ready) {
     return <Card className="py-12 text-center text-pe-muted">Đang tải khu vực cá nhân...</Card>;
@@ -76,23 +74,6 @@ export function PersonalShell({ children }: { children: React.ReactNode }) {
   const isUser = account.role === "customer";
   const current = findPersonalNav(pathname);
   const visibleItems = PERSONAL_NAV.filter((item) => !item.customerOnly || isUser);
-
-  const countFor = (href: string): number | null => {
-    if (authMode !== "demo") return null;
-    if (href === "/account/orders") {
-      return orders.filter((o) => o.status === "preparing" || o.status === "ready").length;
-    }
-    if (href === "/account/prescriptions") {
-      return prescriptions.filter((p) => p.mine).length;
-    }
-    if (href === "/account/addresses") {
-      return addresses.length;
-    }
-    if (href === "/account/reminders") {
-      return reminders.filter((r) => r.on && r.today === "pending").length;
-    }
-    return null;
-  };
 
   const handleSignOut = () => {
     signOut();
@@ -164,9 +145,6 @@ export function PersonalShell({ children }: { children: React.ReactNode }) {
                 <ShieldCheck aria-hidden className="size-3 text-pe-teal-soft" />
                 {ROLES[account.role].label}
               </span>
-              <Badge tone={authMode === "api" ? "teal" : "amber"}>
-                {authMode === "api" ? "Kết nối API" : "Dữ liệu minh họa"}
-              </Badge>
             </div>
           </div>
 
@@ -175,7 +153,6 @@ export function PersonalShell({ children }: { children: React.ReactNode }) {
             {visibleItems.map((item) => {
               const active = isPersonalNavActive(item, pathname);
               const Icon = item.icon;
-              const badgeCount = countFor(item.href);
               return (
                 <Link
                   key={item.href}
@@ -190,16 +167,7 @@ export function PersonalShell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon aria-hidden className="size-4.5 shrink-0 text-pe-teal" />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {badgeCount !== null && badgeCount > 0 && (
-                    <span
-                      className={cx(
-                        "grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums",
-                        active ? "bg-pe-teal text-white" : "bg-pe-surface text-pe-muted",
-                      )}
-                    >
-                      {badgeCount}
-                    </span>
-                  )}
+
                 </Link>
               );
             })}
@@ -235,16 +203,7 @@ export function PersonalShell({ children }: { children: React.ReactNode }) {
               <Users aria-hidden className="size-4 shrink-0 text-pe-teal" />
               <span>Đổi tài khoản</span>
             </button>
-            {authMode === "demo" && (
-              <button
-                type="button"
-                onClick={reset}
-                className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-pe-ink transition-colors hover:bg-pe-surface hover:text-pe-teal"
-              >
-                <RotateCcw aria-hidden className="size-4 shrink-0 text-pe-teal" />
-                <span>Khôi phục dữ liệu mẫu</span>
-              </button>
-            )}
+
             <button
               type="button"
               onClick={handleSignOut}

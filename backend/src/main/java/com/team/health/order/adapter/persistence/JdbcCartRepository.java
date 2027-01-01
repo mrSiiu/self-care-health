@@ -73,6 +73,23 @@ class JdbcCartRepository implements CartRepository {
   }
 
   @Override
+  public List<OfferLine> otcOptions(UUID owner, UUID medicine) {
+    return db.sql("""
+        SELECT d.id AS prescription_id, d.version AS approved_version, l.id AS line_id,
+               t.id AS medicine_id, t.ten AS name, l.so_luong_duyet - used.quantity AS remaining_base_quantity
+        FROM don_thuoc d JOIN dong_don_thuoc l ON l.don_thuoc_id = d.id JOIN thuoc t ON t.id = l.thuoc_id
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(x.so_luong), 0) AS quantity
+          FROM dong_dat_thuoc x JOIN dat_thuoc o ON o.id = x.dat_thuoc_id
+          WHERE x.dong_don_id = l.id AND o.trang_thai <> 'DA_HUY'
+        ) used
+        WHERE d.nguoi_dung_id = :owner AND d.trang_thai = 'DA_DUYET' AND t.id = :medicine
+          AND NOT t.ke_don AND l.so_luong_duyet > used.quantity
+        ORDER BY d.tao_luc DESC, d.id, l.thu_tu
+        """).param("owner", owner).param("medicine", medicine).query(OfferLine.class).list();
+  }
+
+  @Override
   public void save(UUID owner, UUID line, Selection input) {
     db.sql("""
         INSERT INTO dong_gio_thuoc(nguoi_dung_id, dong_don_id, nha_thuoc_id, phien_ban_duyet, cach_nhan, thanh_toan,

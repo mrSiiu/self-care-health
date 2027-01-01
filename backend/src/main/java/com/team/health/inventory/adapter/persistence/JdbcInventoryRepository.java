@@ -27,6 +27,15 @@ class JdbcInventoryRepository implements InventoryRepository {
   }
 
   @Override
+  public long available(UUID branch, UUID medicine) {
+    return db.sql("""
+      SELECT coalesce(sum(so_luong), 0) FROM ton_kho
+      WHERE nha_thuoc_id = :branch AND thuoc_id = :medicine
+        AND han_dung >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+      """).param("branch", branch).param("medicine", medicine).query(Long.class).single();
+  }
+
+  @Override
   public void decreaseStock(Lot lot, int picked) {
     db.sql("UPDATE ton_kho SET so_luong = so_luong - :qty WHERE id = :id")
       .param("qty", picked).param("id", lot.id()).update();

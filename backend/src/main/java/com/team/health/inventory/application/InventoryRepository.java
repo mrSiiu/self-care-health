@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface InventoryRepository {
+  long available(UUID branch, UUID medicine);
   List<Lot> lockAvailableLots(UUID branch, UUID medicine);
   void decreaseStock(Lot lot, int quantity);
   void recordAllocation(UUID order, UUID line, Lot lot, int quantity);

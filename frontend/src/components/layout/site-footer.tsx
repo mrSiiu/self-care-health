@@ -47,7 +47,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-10 flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-white/25 pt-6 text-sm">
           <p>
-            © 2026 Trạm Thuốc Xa Nhà — Dữ liệu minh họa.{" "}
+            © 2026 Trạm Thuốc Xa Nhà.{" "}
             <a
               href="https://www.flaticon.com/uicons"
               target="_blank"

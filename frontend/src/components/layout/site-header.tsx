@@ -18,7 +18,6 @@ import {
   Menu,
   Package,
   Pill,
-  RotateCcw,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -33,8 +32,6 @@ import { requestOpenAssistant } from "@/features/assistant/assistant-widget";
 import { requestOpenConsultation } from "@/features/consultation/consultation-widget";
 import { requestOpenAuth } from "@/features/auth/auth-drawer";
 import { requestOpenCart } from "@/features/orders/cart-drawer";
-import { BRANCH_CHANGE_EVENT } from "@/features/home/pharmacy-hub";
-import { PHARMACIES } from "@/mocks";
 import { useStore } from "@/store";
 import { cx } from "@/lib/utils";
 import { HeaderSearch, POPULAR_KEYWORDS } from "./header-search";
@@ -53,7 +50,7 @@ type Panel =
   | null;
 
 export function SiteHeader() {
-  const { account, authMode, ready, signOut, reset, cart, visibleMedicines } = useStore();
+  const { account, ready, signOut, cart } = useStore();
   const pathname = usePathname();
   const router = useRouter();
   const [panel, setPanel] = useState<{ name: Panel; path: string }>({ name: null, path: pathname });
@@ -61,28 +58,15 @@ export function SiteHeader() {
     value: false,
     path: pathname,
   });
-  const [branchId, setBranchId] = useState(PHARMACIES[0].id);
   const open = panel.path === pathname ? panel.name : null;
   const setOpen = useCallback((name: Panel) => setPanel({ name, path: pathname }), [pathname]);
   const ref = useRef<HTMLElement>(null);
   const lastScrollY = useRef(0);
 
-  const count = cart.reduce((n, i) => n + i.qty, 0);
+  const count = cart.data?.checkoutGroups.flatMap((group) => group.lines).reduce((sum, line) => sum + line.quantity, 0) ?? 0;
   const isUser = account?.role === "customer";
   const isStaff = !!account && account.role !== "customer";
   const pending = !ready && "invisible";
-  const activeBranch = PHARMACIES.find((p) => p.id === branchId) ?? PHARMACIES[0];
-  const groups = [...new Set(visibleMedicines.map((m) => m.group))];
-
-  useEffect(() => {
-    const onBranch = (e: Event) => {
-      const next = (e as CustomEvent<string>).detail;
-      if (next && PHARMACIES.some((p) => p.id === next)) setBranchId(next);
-    };
-    window.addEventListener(BRANCH_CHANGE_EVENT, onBranch);
-    return () => window.removeEventListener(BRANCH_CHANGE_EVENT, onBranch);
-  }, []);
-
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -181,16 +165,7 @@ export function SiteHeader() {
       <div className="mb-1.5 border-b border-pe-border px-3 pt-1.5 pb-2.5">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate font-semibold text-pe-ink">{account.name}</p>
-          <span
-            className={cx(
-              "shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold",
-              authMode === "api"
-                ? "bg-pe-success-soft text-pe-success"
-                : "bg-pe-amber-soft text-pe-amber",
-            )}
-          >
-            {authMode === "api" ? "API" : "Demo"}
-          </span>
+
         </div>
         <p className="truncate text-xs text-pe-muted">
           {ROLES[account.role].label} · {account.email}
@@ -293,18 +268,7 @@ export function SiteHeader() {
       >
         <Users aria-hidden className="size-4.5 text-pe-teal" /> Đổi tài khoản
       </button>
-      {authMode === "demo" && (
-        <button
-          type="button"
-          onClick={() => {
-            reset();
-            setOpen(null);
-          }}
-          className={cx(dropdownItemCls(), "w-full text-left")}
-        >
-          <RotateCcw aria-hidden className="size-4.5 text-pe-teal" /> Khôi phục dữ liệu mẫu
-        </button>
-      )}
+
       <button
         type="button"
         onClick={leave}
@@ -327,11 +291,11 @@ export function SiteHeader() {
       <div className="relative z-30 border-b border-pe-border bg-white">
         <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-3.5 sm:px-6 lg:pt-5 lg:pb-4">
           <div className="flex items-center justify-between gap-5 lg:gap-7">
-          <Logo note="Dữ liệu minh họa" />
+          <Logo />
 
           {/* Thanh tìm kiếm toàn cục trên Navbar (desktop) */}
           <div className="hidden min-w-0 flex-1 lg:block">
-            <HeaderSearch activeBranchId={activeBranch.id} />
+            <HeaderSearch />
           </div>
 
           {/* Cụm thao tác bên phải */}
@@ -429,7 +393,7 @@ export function SiteHeader() {
 
       {/* Thanh tìm kiếm toàn cục cho mobile & tablet */}
       <div className="relative z-10 border-b border-pe-border bg-white px-4 py-2.5 lg:hidden">
-        <HeaderSearch activeBranchId={activeBranch.id} />
+        <HeaderSearch />
       </div>
 
       {/* Hàng 2 (dưới cùng): Thanh danh mục sản phẩm nhà thuốc dạng pill */}
@@ -479,7 +443,7 @@ export function SiteHeader() {
                 {open === "supplements" && (
                   <div className="absolute left-0 z-30 mt-2 w-72 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
-                      href="/medicines?category=Vitamin"
+                      href="/medicines?q=Vitamin"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >
@@ -493,14 +457,14 @@ export function SiteHeader() {
                       Tăng sức đề kháng
                     </Link>
                     <Link
-                      href="/medicines?category=Ti%C3%AAu%20h%C3%B3a"
+                      href="/medicines?q=Ti%C3%AAu%20h%C3%B3a"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >
                       Hỗ trợ tiêu hóa &amp; bù nước
                     </Link>
                     <Link
-                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      href="/medicines?q=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >
@@ -539,14 +503,14 @@ export function SiteHeader() {
                 {open === "derma" && (
                   <div className="absolute left-0 z-30 mt-2 w-72 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
-                      href="/medicines?category=D%E1%BB%8B%20%E1%BB%A9ng"
+                      href="/medicines?q=D%E1%BB%8B%20%E1%BB%A9ng"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >
                       Chăm sóc da nhạy cảm &amp; dị ứng
                     </Link>
                     <Link
-                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      href="/medicines?q=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >
@@ -617,10 +581,10 @@ export function SiteHeader() {
                       </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
-                      {groups.map((group) => (
+                      {["Paracetamol", "Cetirizine", "Natri clorid"].map((group) => (
                         <Link
                           key={group}
-                          href={`/medicines?category=${encodeURIComponent(group)}`}
+                          href={`/medicines?q=${encodeURIComponent(group)}`}
                           onClick={() => setOpen(null)}
                           className={dropdownItemCls()}
                         >
@@ -675,7 +639,7 @@ export function SiteHeader() {
                 {open === "personal" && (
                   <div className="absolute left-0 z-30 mt-2 w-64 rounded-t-none rounded-b-card border border-pe-border bg-white p-2 shadow-elevated">
                     <Link
-                      href="/medicines?category=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
+                      href="/medicines?q=M%E1%BA%AFt%2C%20m%C5%A9i%2C%20h%E1%BB%8Dng"
                       onClick={() => setOpen(null)}
                       className={dropdownItemCls()}
                     >

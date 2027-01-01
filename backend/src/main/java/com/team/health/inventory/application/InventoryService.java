@@ -32,6 +32,10 @@ public class InventoryService {
     throw conflict("Nhà thuốc đã hết số lượng có thể đặt cho mặt hàng này.");
   }
 
+  public long available(UUID branch, UUID medicine) {
+    return inventory.available(branch, medicine);
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public void release(UUID order) {
     // Use the same medicine and expiry order as reservations when locking the returned lots.

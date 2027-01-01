@@ -19,27 +19,19 @@ import {
 } from "@/features/consultation/consultation-widget";
 import {
   ApiError,
+  type ApiIntakeChoice,
+  type ApiIntakeSummary,
+  type ApiIntakeTurn,
   apiCreateChatSession,
   apiGetChatSession,
   apiHandoffChatSession,
   apiSendChatMessage,
 } from "@/lib/api-client";
+import { requestOpenAuth } from "@/features/auth/auth-drawer";
 import { newId } from "@/lib/id";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cx } from "@/lib/utils";
 import { useStore } from "@/store";
-import {
-  INITIAL_INTAKE_STATE,
-  STANDARD_DISCLAIMER,
-  buildIntakeSummary,
-  formatSummaryForPharmacist,
-  runLocalIntakeTurn,
-  type IntakeChoice,
-  type IntakeOutcome,
-  type IntakeState,
-  type IntakeSummaryItem,
-} from "./intake-engine";
-
 export const OPEN_ASSISTANT_EVENT = "pharmacy:open-assistant";
 
 export function requestOpenAssistant() {
@@ -52,49 +44,38 @@ interface TurnEntry {
   id: string;
   role: "assistant" | "user";
   text: string;
-  outcome?: IntakeOutcome;
-  choices?: IntakeChoice[];
+  outcome?: ApiIntakeTurn["outcome"];
+  choices?: ApiIntakeChoice[];
 }
 
-function createInitialLocalSession(): { state: IntakeState; entries: TurnEntry[] } {
-  const first = runLocalIntakeTurn({ state: INITIAL_INTAKE_STATE });
-  return {
-    state: first.state,
-    entries: [
-      {
-        id: newId("ai"),
-        role: "assistant",
-        text: first.message,
-        outcome: first.outcome,
-        choices: first.choices,
-      },
-    ],
-  };
+function handoffPreview(turn: ApiIntakeTurn): ApiIntakeSummary[] | null {
+  if (!turn.handoff_recommended) return null;
+  return turn.summary.length
+    ? turn.summary
+    : [{ label: "Nội dung yêu cầu", value: "Người dùng yêu cầu dược sĩ hỗ trợ từ phiên hỏi đáp." }];
 }
 
-/**
- * Hộp thoại trợ lý hỏi đáp AI nổi góc dưới phải (Ada-style).
- * - Khi đăng nhập backend với vai trò khách hàng (`authMode === "api"`), gọi thẳng `/api/v1/chat/sessions*`.
- * - Khi khách hoặc chế độ demo, chạy kịch bản cục bộ `intake-engine.ts` kèm nhãn "Minh họa".
- * Độc lập hoàn toàn với giỏ hàng và checkout.
- */
 export function AssistantWidget() {
-  const { patch, notify, authMode, apiToken, account } = useStore();
-  const useBackend = authMode === "api" && !!apiToken && account?.role === "customer";
+  const { apiToken, account } = useStore();
+  return (
+    <AssistantDialog key={apiToken ?? "guest"} apiToken={account?.role === "customer" ? apiToken : null} />
+  );
+}
+
+function AssistantDialog({ apiToken }: { apiToken: string | null }) {
+  const { notify } = useStore();
 
   const [open, setOpen] = useState(false);
-  const [session, setSession] = useState<{ state: IntakeState; entries: TurnEntry[] }>(
-    createInitialLocalSession,
-  );
+  const [entries, setEntries] = useState<TurnEntry[]>([]);
   const [apiSessionId, setApiSessionId] = useState<string | null>(null);
   const [apiVersion, setApiVersion] = useState(0);
   const [apiBusy, setApiBusy] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [handoffConsultationId, setHandoffConsultationId] = useState<string | null>(null);
-  const [disclaimer, setDisclaimer] = useState(STANDARD_DISCLAIMER);
+  const [disclaimer, setDisclaimer] = useState("");
 
   const [input, setInput] = useState("");
-  const [previewSummary, setPreviewSummary] = useState<IntakeSummaryItem[] | null>(null);
+  const [previewSummary, setPreviewSummary] = useState<ApiIntakeSummary[] | null>(null);
   const [shared, setShared] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -103,6 +84,9 @@ export function AssistantWidget() {
 
   const startBackendSession = useCallback(async () => {
     if (!apiToken) return;
+    setApiSessionId(null);
+    setEntries([]);
+    setInput("");
     setApiBusy(true);
     setApiError(null);
     setShared(false);
@@ -114,19 +98,17 @@ export function AssistantWidget() {
       setApiSessionId(first.session.id);
       setApiVersion(first.session.version);
       if (first.turn) {
-        setDisclaimer(first.turn.disclaimer || STANDARD_DISCLAIMER);
-        setSession({
-          state: INITIAL_INTAKE_STATE,
-          entries: [
-            {
-              id: newId("ai"),
-              role: "assistant",
-              text: first.turn.message,
-              outcome: first.turn.outcome,
-              choices: first.turn.choices,
-            },
-          ],
-        });
+        setDisclaimer(first.turn.disclaimer);
+        setPreviewSummary(handoffPreview(first.turn));
+        setEntries([
+          {
+            id: newId("ai"),
+            role: "assistant",
+            text: first.turn.message,
+            outcome: first.turn.outcome,
+            choices: first.turn.choices,
+          },
+        ]);
       }
     } catch (err) {
       setApiError(err instanceof ApiError ? err.message : "Không khởi tạo được phiên hỏi đáp backend.");
@@ -136,11 +118,15 @@ export function AssistantWidget() {
   }, [apiToken]);
 
   const openDrawer = useCallback(() => {
+    if (!apiToken) {
+      requestOpenAuth("login");
+      return;
+    }
     setOpen(true);
-    if (useBackend && !apiSessionId && !apiBusy) {
+    if (!apiSessionId && !apiBusy) {
       void startBackendSession();
     }
-  }, [useBackend, apiSessionId, apiBusy, startBackendSession]);
+  }, [apiToken, apiSessionId, apiBusy, startBackendSession]);
 
   useEffect(() => {
     const onOpen = () => openDrawer();
@@ -165,39 +151,7 @@ export function AssistantWidget() {
   useEffect(() => {
     if (!open) return;
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
-  }, [open, session.entries.length, previewSummary]);
-
-  const applyLocalTurn = useCallback(
-    (payload: { message?: string; choiceId?: string | null; userBubble?: string }) => {
-      const result = runLocalIntakeTurn({
-        message: payload.message,
-        choiceId: payload.choiceId,
-        state: session.state,
-      });
-
-      const nextEntries: TurnEntry[] = [...session.entries];
-      if (payload.userBubble) {
-        nextEntries.push({ id: newId("u"), role: "user", text: payload.userBubble });
-      }
-      nextEntries.push({
-        id: newId("ai"),
-        role: "assistant",
-        text: result.message,
-        outcome: result.outcome,
-        choices: result.choices,
-      });
-
-      setShared(false);
-      setSession({ state: result.state, entries: nextEntries });
-
-      if (result.handoffRecommended && result.summary.length > 0) {
-        setPreviewSummary(result.summary);
-      } else if (result.outcome === "URGENT_GUIDANCE" || payload.choiceId === "restart_intake") {
-        setPreviewSummary(null);
-      }
-    },
-    [session],
-  );
+  }, [open, entries.length, previewSummary]);
 
   const applyBackendTurn = useCallback(
     async (payload: { message?: string; choiceId?: string | null; userBubble?: string }) => {
@@ -213,30 +167,21 @@ export function AssistantWidget() {
         });
         setApiVersion(res.session.version);
         if (res.turn) {
-          setDisclaimer(res.turn.disclaimer || STANDARD_DISCLAIMER);
-          setSession((prev) => ({
-            state: prev.state,
-            entries: [
-              ...prev.entries,
-              ...(payload.userBubble ? [{ id: newId("u"), role: "user" as const, text: payload.userBubble }] : []),
-              {
-                id: newId("ai"),
-                role: "assistant" as const,
-                text: res.turn!.message,
-                outcome: res.turn!.outcome,
-                choices: res.turn!.choices,
-              },
-            ],
-          }));
-          if (res.turn.handoff_recommended) {
-            setPreviewSummary(
-              res.turn.summary.length
-                ? res.turn.summary
-                : [{ label: "Nội dung", value: "Người dùng yêu cầu dược sĩ hỗ trợ từ phiên hỏi đáp." }],
-            );
-          } else if (res.turn.outcome === "URGENT_GUIDANCE") {
-            setPreviewSummary(null);
-          }
+          setDisclaimer(res.turn.disclaimer);
+          setEntries((prev) => [
+            ...prev,
+            ...(payload.userBubble
+              ? [{ id: newId("u"), role: "user" as const, text: payload.userBubble }]
+              : []),
+            {
+              id: newId("ai"),
+              role: "assistant" as const,
+              text: res.turn!.message,
+              outcome: res.turn!.outcome,
+              choices: res.turn!.choices,
+            },
+          ]);
+          setPreviewSummary(handoffPreview(res.turn));
         }
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
@@ -258,82 +203,33 @@ export function AssistantWidget() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed) return;
+    if (!trimmed || !apiSessionId || apiBusy || shared) return;
     setInput("");
-    if (useBackend) {
-      void applyBackendTurn({ message: trimmed, userBubble: trimmed });
-    } else {
-      applyLocalTurn({ message: trimmed, userBubble: trimmed });
-    }
+    void applyBackendTurn({ message: trimmed, userBubble: trimmed });
   }
 
-  function handleChoice(choice: IntakeChoice) {
-    if (useBackend) {
-      void applyBackendTurn({ choiceId: choice.id, userBubble: choice.label });
-    } else {
-      applyLocalTurn({ choiceId: choice.id, userBubble: choice.label });
-    }
-  }
-
-  function handleReset() {
-    if (useBackend) {
-      void startBackendSession();
-      return;
-    }
-    setSession(createInitialLocalSession());
-    setInput("");
-    setPreviewSummary(null);
-    setShared(false);
-    setHandoffConsultationId(null);
-    setDisclaimer(STANDARD_DISCLAIMER);
-  }
-
-  function handleOpenPreview() {
-    if (useBackend) {
-      if (!previewSummary) {
-        setPreviewSummary([{ label: "Nội dung", value: "Hoàn tất lượt hỏi đề xuất chuyển dược sĩ để xem tóm tắt." }]);
-      }
-      return;
-    }
-    setPreviewSummary(buildIntakeSummary(session.state));
-    setShared(false);
+  function handleChoice(choice: ApiIntakeChoice) {
+    void applyBackendTurn({ choiceId: choice.id, userBubble: choice.label });
   }
 
   async function handleConsentShare() {
-    if (!previewSummary?.length) return;
-    if (useBackend && apiToken && apiSessionId) {
-      setApiBusy(true);
-      setApiError(null);
-      try {
-        const res = await apiHandoffChatSession(apiToken, apiSessionId, {
-          version: apiVersion,
-          consent: true,
-        });
-        setApiVersion(res.version);
-        setHandoffConsultationId(res.consultationId);
-        setShared(true);
-        notify("Đã chuyển tóm tắt vào hàng chờ dược sĩ");
-      } catch (err) {
-        setApiError(err instanceof ApiError ? err.message : "Chưa chuyển được tóm tắt.");
-      } finally {
-        setApiBusy(false);
-      }
-      return;
+    if (!previewSummary?.length || !apiToken || !apiSessionId) return;
+    setApiBusy(true);
+    setApiError(null);
+    try {
+      const res = await apiHandoffChatSession(apiToken, apiSessionId, { version: apiVersion, consent: true });
+      setApiVersion(res.version);
+      setHandoffConsultationId(res.consultationId);
+      setShared(true);
+      notify("Đã chuyển tóm tắt vào hàng chờ dược sĩ");
+    } catch (err) {
+      setApiError(err instanceof ApiError ? err.message : "Chưa chuyển được tóm tắt.");
+    } finally {
+      setApiBusy(false);
     }
-
-    const at = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-    const summaryText = formatSummaryForPharmacist(previewSummary);
-    patch((s) => ({
-      chat: [
-        ...s.chat,
-        { id: newId("c"), from: "customer", text: summaryText, at: `Hôm nay, ${at}` },
-      ],
-    }));
-    setShared(true);
-    notify("Đã chuyển bản tóm tắt sang mục Tư vấn dược sĩ");
   }
 
-  const lastAssistantId = [...session.entries].reverse().find((e) => e.role === "assistant")?.id;
+  const lastAssistantId = [...entries].reverse().find((e) => e.role === "assistant")?.id;
 
   return (
     <div className="no-print">
@@ -381,15 +277,6 @@ export function AssistantWidget() {
                     <h2 id="assistant-dialog-title" className="text-base leading-snug font-bold text-white">
                       Trợ lý hỏi đáp
                     </h2>
-                    {useBackend ? (
-                      <span className="rounded-md bg-pe-success-soft px-2 py-0.5 text-xs font-semibold text-pe-success">
-                        Kết nối API
-                      </span>
-                    ) : (
-                      <span className="rounded-md bg-pe-amber-soft px-2 py-0.5 text-xs font-semibold text-pe-amber">
-                        Minh họa
-                      </span>
-                    )}
                   </div>
                   <p className="mt-0.5 text-xs leading-4 text-white/85">
                     Thu thập thông tin & chuyển dược sĩ — độc lập với giỏ hàng
@@ -399,7 +286,7 @@ export function AssistantWidget() {
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={handleReset}
+                  onClick={() => void startBackendSession()}
                   disabled={apiBusy}
                   aria-label="Bắt đầu lại cuộc trò chuyện"
                   title="Bắt đầu lại"
@@ -430,7 +317,7 @@ export function AssistantWidget() {
               </Notice>
             )}
 
-            {session.entries.map((entry) => {
+            {entries.map((entry) => {
               const isUser = entry.role === "user";
               const showChoices =
                 !isUser && entry.id === lastAssistantId && entry.choices && entry.choices.length > 0;
@@ -483,9 +370,7 @@ export function AssistantWidget() {
             {previewSummary && (
               <div className="rounded-card border border-pe-teal/35 bg-white p-4 shadow-card">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-pe-teal">
-                    Xem trước tóm tắt trước khi chuyển dược sĩ
-                  </p>
+                  <p className="text-sm font-bold text-pe-teal">Xem trước tóm tắt trước khi chuyển dược sĩ</p>
                   <Badge tone={shared ? "teal" : "amber"}>{shared ? "Đã gửi" : "Chưa gửi"}</Badge>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-pe-muted">
@@ -514,7 +399,7 @@ export function AssistantWidget() {
                       type="button"
                       onClick={() => {
                         setOpen(false);
-                        requestOpenConsultation();
+                        requestOpenConsultation(handoffConsultationId ?? undefined);
                       }}
                       className="btn btn-teal w-full text-sm"
                     >
@@ -552,7 +437,7 @@ export function AssistantWidget() {
                 <input
                   type="text"
                   className="field text-sm"
-                  disabled={apiBusy || shared}
+                  disabled={!apiSessionId || apiBusy || shared}
                   placeholder={apiBusy ? "Đang xử lý..." : "Nhập câu hỏi quy trình hoặc mô tả ngắn..."}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -560,7 +445,7 @@ export function AssistantWidget() {
               </label>
               <button
                 type="submit"
-                disabled={!input.trim() || apiBusy || shared}
+                disabled={!apiSessionId || !input.trim() || apiBusy || shared}
                 aria-label="Gửi tin nhắn"
                 className="btn btn-teal shrink-0 px-3.5"
               >
@@ -568,13 +453,6 @@ export function AssistantWidget() {
               </button>
             </form>
             <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                onClick={handleOpenPreview}
-                className="font-semibold text-pe-teal underline decoration-pe-teal/40 underline-offset-4 hover:decoration-pe-teal"
-              >
-                Xem trước tóm tắt & gặp dược sĩ
-              </button>
               <button
                 type="button"
                 onClick={() => {

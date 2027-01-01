@@ -21,7 +21,7 @@ Nhãn ETC có chữ đọc được và dùng màu cảnh báo theo hệ nhận 
 ## 2. Nhánh OTC — Chọn mua và xác nhận
 
 1. Khách chọn mặt hàng và số lượng trong giới hạn của dòng đơn hoặc phiếu đã duyệt. Hiển thị quy cách hiện có trong danh mục. Bộ chọn Hộp/Vỉ/Viên cần dữ liệu biến thể và giá tương ứng từ backend.
-2. Cập nhật mini-cart sau khi thao tác chọn mua thành công. Trong chế độ API hiện tại, dùng dòng thuốc đã duyệt để tạo lựa chọn đặt thuốc. Khi thiếu phiếu, dẫn đến tư vấn dược sĩ.
+2. Cập nhật mini-cart sau khi thao tác chọn mua thành công. Dùng dòng thuốc đã duyệt để tạo lựa chọn đặt thuốc. Khi thiếu phiếu, dẫn đến tư vấn dược sĩ.
 3. Khách chọn chi nhánh và cách nhận. Hiện trường địa chỉ khi chọn giao hàng. Backend kiểm tra lại quyền mua, giá và tồn khi xác nhận. Hiển thị mã đơn và trạng thái sau khi API trả thành công.
 
 ## 3. Nhánh ETC — Gửi đơn và giữ thuốc
@@ -45,7 +45,7 @@ Thẻ yêu cầu đang xử lý đứng riêng phía trên giỏ. Chỉ tính d�
 
 ## 5. Tích hợp vào frontend
 
-- Thẻ và PDP nằm ở [`features/medicines`](src/features/medicines/). Dùng chung cách chọn nhãn và CTA theo bảng quyết định. Logic trong [`store/rules.ts`](src/store/rules.ts) phục vụ chế độ demo và cần có nhãn **Dữ liệu minh họa**.
+- Thẻ và PDP nằm ở [`features/medicines`](src/features/medicines/). Dùng chung cách chọn nhãn và CTA theo bảng quyết định. Chi tiết thuốc đọc quyền chọn mua từ API giỏ và các đề xuất giữ thuốc.
 - Gửi, xác nhận và xem trạng thái dùng [`features/prescriptions`](src/features/prescriptions/). Giỏ, mini-cart và checkout dùng [`features/orders`](src/features/orders/).
 - Dùng [`lib/api-client.ts`](src/lib/api-client.ts) để đọc danh mục, tải ảnh, lấy đơn và đặt thuốc. Khi gửi lại cùng một lượt checkout do gián đoạn, dùng lại khóa idempotency cho cùng nội dung. Giá, tồn, quyền mua và tổng tiền được xác nhận ở backend. Tách các thao tác giỏ và checkout khỏi trợ lý hỏi đáp. Ảnh đơn, thông tin liên hệ và nội dung tư vấn được giữ ngoài URL, log, analytics và fixtures.
 - TPCN, mua OTC trước duyệt, gửi đơn không tài khoản, tải nhiều ảnh, cam kết gọi lại 15 phút và thanh toán qua SMS/Zalo là biến thể cần hợp đồng nghiệp vụ và API riêng. Phương thức thanh toán trực tuyến trong hợp đồng hiện tại chưa có cổng thu tiền.

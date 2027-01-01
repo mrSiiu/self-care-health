@@ -409,13 +409,12 @@ public class SeedSql {
 '@
   [System.IO.File]::WriteAllText($seedJavaPath, $seedJavaCode, (New-Object System.Text.UTF8Encoding($false)))
 
-  Write-Host '[5/6] Dang nap danh muc thuoc DAV va du lieu chi nhanh mau (idempotent)...'
+  Write-Host '[5/6] Dang nap danh muc thuoc DAV (idempotent)...'
   $env:SEED_DB_PASSWORD = $pgPass
   try {
     $seedOut = & $javaExe -cp $pgJarItem.FullName $seedJavaPath `
       "jdbc:postgresql://127.0.0.1:$pgPort/$dbName" $dbUser `
-      (Join-Path $repoRoot 'data\dav\import-dav.sql') `
-      (Join-Path $repoRoot 'data\dav\seed-dev-branches.sql')
+      (Join-Path $repoRoot 'data\dav\import-dav.sql')
     if ($LASTEXITCODE -ne 0) {
       Write-Error "Nap du lieu DAV that bai (exit code $LASTEXITCODE)."
       exit 1

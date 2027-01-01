@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.team.health.order.application.PrescriptionEvents;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +25,26 @@ class BackendFlowTest extends DatabaseIntegrationTest {
   @Autowired JdbcTemplate db;
   @Autowired PrescriptionEvents prescriptionEvents;
   @Autowired MeterRegistry meters;
+
+  @Test
+  void addressAndAppointmentBelongToTheAuthor() {
+    var owner = account();
+    var stranger = account();
+    var address = Map.of("recipient", "Khach CI", "phone", "0900000000", "address", "Dia chi CI");
+    var saved = body(call(HttpMethod.POST, "/me/addresses", owner, address, null), HttpStatus.CREATED);
+    String addressPath = "/me/addresses/" + saved.get("id").asText();
+    assertThat(call(HttpMethod.PUT, addressPath, stranger, address, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(body(call(HttpMethod.GET, "/me/addresses", stranger, null, null), HttpStatus.OK)).isEmpty();
+    assertThat(body(call(HttpMethod.PUT, addressPath, owner, address, null), HttpStatus.OK)).isEqualTo(saved);
+
+    var appointment = Map.of("place", "Phong kham CI", "date", LocalDate.now().plusDays(1), "note", "Kiem tra CI");
+    var visit = body(call(HttpMethod.POST, "/me/appointments", owner, appointment, null), HttpStatus.CREATED);
+    String appointmentPath = "/me/appointments/" + visit.get("id").asText();
+    assertThat(call(HttpMethod.DELETE, appointmentPath, stranger, null, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(body(call(HttpMethod.GET, "/me/appointments", owner, null, null), HttpStatus.OK).get(0)).isEqualTo(visit);
+    assertThat(call(HttpMethod.DELETE, appointmentPath, owner, null, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(body(call(HttpMethod.GET, "/me/appointments", owner, null, null), HttpStatus.OK)).isEmpty();
+  }
 
   @Test
   void validatesOwnershipReviewsPrescriptionAndReservesStockOnlyOnce() {
@@ -466,6 +487,10 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     UUID rxEtc = newPrescription(customer);
     UUID lineEtc = review(staff, customer, rxEtc, etc, 2, false);
     String cart = "/me/cart";
+    assertThat(body(call(HttpMethod.GET, cart + "/options/" + otc, customer, null, null), HttpStatus.OK)
+        .at("/0/lineId").asText()).isEqualTo(lineOtc.toString());
+    assertThat(body(call(HttpMethod.GET, cart + "/options/" + otc, stranger, null, null), HttpStatus.OK))
+        .isEmpty();
     String entry = cart + "/items/" + lineOtc;
     var selection = Map.of("prescriptionId", rxOtc, "approvedVersion", 3, "branchId", branch, "receipt", "GIAO_HANG",
         "payment", "TAI_QUAY", "quantity", 2, "unitCode", "VI");
@@ -493,6 +518,14 @@ class BackendFlowTest extends DatabaseIntegrationTest {
     db.update("UPDATE ton_kho SET so_luong = 16 WHERE id = ?", second);
     var ready = body(call(HttpMethod.GET, cart, customer, null, null), HttpStatus.OK);
     assertThat(ready.at("/checkoutGroups/0/total").asInt()).isEqualTo(18000);
+    Map<String, Object> quoteInput = Map.of("prescriptionId", rxOtc, "approvedVersion", 3,
+        "branchId", branch, "receipt", "GIAO_HANG", "payment", "TAI_QUAY", "items",
+        List.of(Map.of("lineId", lineOtc, "quantity", 2, "unitCode", "VI")));
+    assertThat(body(call(HttpMethod.POST, "/me/orders/quote", customer, quoteInput, null), HttpStatus.OK)
+        .get("total").asInt()).isEqualTo(18000);
+    assertThat(call(HttpMethod.POST, "/me/orders/quote", stranger, quoteInput, null).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(stock(first)).isEqualTo(7);
     var staleQuote = new java.util.HashMap<String, Object>(request);
     staleQuote.put("expectedTotal", 17999);
     assertThat(call(HttpMethod.POST, "/me/orders", customer, staleQuote, key).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);

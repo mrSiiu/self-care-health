@@ -8,8 +8,8 @@ Nguồn chính thức:
 Lưu ý minh bạch dữ liệu:
   - Dữ liệu thật từ DAV: tenThuoc, soDangKy, dangBaoChe, dongGoi, hoatChatChinh, hamLuong,
     ngayCapSoDangKy, ngayHetHanSoDangKy, soQuyetDinh, congTySanXuat, nuocSanXuat.
-  - DAV không công bố giá bán lẻ hay tồn kho từng nhà thuốc; trường `gia` trong SQL chỉ là
-    giá tham chiếu mặc định khi cột đang NULL để kiểm thử cục bộ.
+  - DAV không công bố giá bán lẻ hay tồn kho từng nhà thuốc. Tệp nhập chỉ cập nhật
+    danh mục và giữ giá bán đã có trong CSDL.
   - API GetAllPublicServerPaging không trả trực tiếp cờ kê đơn; script chỉ đặt `ke_don = false`
     cho hoạt chất đơn chất chắc chắn thuộc nhóm thông dụng không kê đơn trong danh sách kiểm soát,
     mọi trường hợp còn lại (kháng sinh, phối hợp, chưa chắc chắn...) mặc định `ke_don = true`.
@@ -39,26 +39,26 @@ DEFAULT_JSON = DEFAULT_DIR / "dav-catalog.json"
 DEFAULT_SQL = DEFAULT_DIR / "import-dav.sql"
 
 # (từ khóa hoạt chất tìm trên DAV, tên hoạt chất chuẩn lưu bảng hoat_chat, cờ kê đơn bảo thủ, giá dev tham chiếu VND)
-TARGETS: list[tuple[str, str, bool, int]] = [
+TARGETS: list[tuple[str, str, bool]] = [
     # Nhóm thông dụng không kê đơn (chỉ nhận đơn chất rõ ràng)
-    ("Paracetamol", "Paracetamol", False, 25000),
-    ("Cetirizine", "Cetirizine", False, 30000),
-    ("Loratadine", "Loratadine", False, 28000),
-    ("Ibuprofen", "Ibuprofen", False, 35000),
-    ("Ascorbic acid", "Acid ascorbic (Vitamin C)", False, 38000),
-    ("Natri clorid", "Natri clorid", False, 15000),
-    ("Fexofenadine", "Fexofenadine", False, 42000),
-    ("Loperamide", "Loperamide", False, 22000),
+    ("Paracetamol", "Paracetamol", False),
+    ("Cetirizine", "Cetirizine", False),
+    ("Loratadine", "Loratadine", False),
+    ("Ibuprofen", "Ibuprofen", False),
+    ("Ascorbic acid", "Acid ascorbic (Vitamin C)", False),
+    ("Natri clorid", "Natri clorid", False),
+    ("Fexofenadine", "Fexofenadine", False),
+    ("Loperamide", "Loperamide", False),
     # Nhóm kê đơn (mặc định bảo thủ ke_don = true)
-    ("Amoxicillin", "Amoxicillin", True, 52000),
-    ("Omeprazole", "Omeprazole", True, 56000),
-    ("Esomeprazole", "Esomeprazole", True, 85000),
-    ("Montelukast", "Montelukast", True, 180000),
-    ("Salbutamol", "Salbutamol", True, 90000),
-    ("Azithromycin", "Azithromycin", True, 78000),
-    ("Cefuroxime", "Cefuroxime", True, 110000),
-    ("Metformin", "Metformin", True, 48000),
-    ("Amlodipine", "Amlodipine", True, 45000),
+    ("Amoxicillin", "Amoxicillin", True),
+    ("Omeprazole", "Omeprazole", True),
+    ("Esomeprazole", "Esomeprazole", True),
+    ("Montelukast", "Montelukast", True),
+    ("Salbutamol", "Salbutamol", True),
+    ("Azithromycin", "Azithromycin", True),
+    ("Cefuroxime", "Cefuroxime", True),
+    ("Metformin", "Metformin", True),
+    ("Amlodipine", "Amlodipine", True),
 ]
 
 COMBO_MARKERS = (";", " + ", "+", " và ", " and ")
@@ -153,7 +153,7 @@ def fetch_catalog(per_ingredient: int = 5, delay_seconds: float = 0.35) -> dict[
     seen_slugs: set[str] = set()
     collected: list[dict[str, Any]] = []
 
-    for idx, (keyword, canonical_name, default_rx, dev_price) in enumerate(TARGETS):
+    for idx, (keyword, canonical_name, default_rx) in enumerate(TARGETS):
         if idx > 0:
             time.sleep(delay_seconds)
         raw_items = query_dav(keyword, max_results=40)
@@ -197,7 +197,6 @@ def fetch_catalog(per_ingredient: int = 5, delay_seconds: float = 0.35) -> dict[
                     "dosageForm": dosage or None,
                     "packageSize": packaging or None,
                     "prescription": default_rx,
-                    "referencePriceVnd": dev_price,
                     "activeIngredient": canonical_name,
                     "rawActiveIngredient": hoat_chat_raw,
                     "strength": strength or None,
@@ -219,7 +218,7 @@ def fetch_catalog(per_ingredient: int = 5, delay_seconds: float = 0.35) -> dict[
         "fetchedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
         "notes": (
             "Số đăng ký, tên thuốc, hoạt chất, dạng bào chế, quy cách lấy trực tiếp từ cổng công khai DAV. "
-            "Giá bán lẻ (`referencePriceVnd`) chỉ dùng làm giá tham chiếu dev/demo khi cột `gia` đang NULL. "
+            "DAV không công bố giá bán lẻ. "
             "Cờ `prescription` phân loại bảo thủ theo hoạt chất đơn chất."
         ),
         "count": len(collected),
@@ -235,7 +234,7 @@ def generate_sql(catalog: dict[str, Any]) -> str:
         f"-- Số lượng mặt hàng: {catalog.get('count', len(catalog.get('items', [])))}",
         "--",
         "-- Script idempotent: chạy lại nhiều lần không tạo bản ghi trùng.",
-        "-- Cột `gia` chỉ gán giá tham chiếu dev/demo khi chưa có giá (COALESCE).",
+        "-- Giá bán do nhà thuốc quản lý. Tệp nhập không gán hoặc ghi đè giá.",
         "",
         "BEGIN;",
         "",
@@ -258,20 +257,17 @@ def generate_sql(catalog: dict[str, Any]) -> str:
         dosage = clip(item.get("dosageForm"), 60) or None
         pack = clip(item.get("packageSize"), 100) or None
         rx = "true" if item.get("prescription", True) else "false"
-        ref_price = int(item.get("referencePriceVnd") or 0)
         ing = clip(item.get("activeIngredient"), 150)
         strength = clip(item.get("strength"), 40) or None
 
         lines.append(
-            "INSERT INTO thuoc (ten, slug, so_dang_ky, dang_bao_che, quy_cach, ke_don, gia) VALUES ("
-            f"{sql_str(name)}, {sql_str(slug)}, {sql_str(sdk)}, {sql_str(dosage)}, {sql_str(pack)}, {rx}, {ref_price}) "
+            "INSERT INTO thuoc (ten, slug, so_dang_ky, dang_bao_che, quy_cach, ke_don) VALUES ("
+            f"{sql_str(name)}, {sql_str(slug)}, {sql_str(sdk)}, {sql_str(dosage)}, {sql_str(pack)}, {rx}) "
             "ON CONFLICT (slug) DO UPDATE SET "
             "ten = EXCLUDED.ten, "
             "so_dang_ky = EXCLUDED.so_dang_ky, "
             "dang_bao_che = EXCLUDED.dang_bao_che, "
-            "quy_cach = EXCLUDED.quy_cach, "
-            "ke_don = EXCLUDED.ke_don, "
-            "gia = COALESCE(thuoc.gia, EXCLUDED.gia);"
+            "quy_cach = EXCLUDED.quy_cach;"
         )
         lines.append(
             "INSERT INTO thuoc_hoat_chat (thuoc_id, hoat_chat_id, ham_luong) "

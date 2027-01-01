@@ -1,87 +1,170 @@
 "use client";
 
-import { images } from "@/assets/images";
 import { useState } from "react";
-import { SafeImage } from "@/components/media/safe-image";
-import { Card, PageHeader, RxBadge, Toggle } from "@/components/ui";
-import { MEDICINES } from "@/mocks";
+import { Card, Field, PageHeader } from "@/components/ui";
+import { MedicinePicker } from "@/features/medicines/medicine-picker";
+import { apiErrorMessage, apiSaveMedicine, type ApiMedicine, type ApiMedicineEdit } from "@/lib/api-client";
 import { useStore } from "@/store";
-import { money, searchMedicines } from "@/lib/utils";
 
 export function AdminCatalog() {
-  const { hiddenMedicines, patch, notify } = useStore();
-  const [q, setQ] = useState("");
-  const list = searchMedicines(q, MEDICINES);
+  const { apiToken } = useStore();
+  return apiToken ? <Catalog key={apiToken} token={apiToken} /> : null;
+}
+
+function Catalog({ token }: { token: string }) {
+  const [selected, setSelected] = useState<ApiMedicine | null>(null);
+  const [version, setVersion] = useState(0);
+  const { notify } = useStore();
   return (
     <>
-      <PageHeader
-        title="Danh mục thuốc"
-        desc={`${MEDICINES.length} thuốc, ${hiddenMedicines.length} đang ẩn khỏi trang tra cứu.`}
-      >
-        <label>
-          <span className="sr-only">Tìm trong danh mục</span>
-          <input
-            type="search"
-            className="field sm:w-72"
-            placeholder="Tên, hoạt chất, số đăng ký"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+      <PageHeader title="Quản lý danh mục thuốc" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="space-y-3">
+          <h2 className="font-bold">Tìm thuốc để sửa</h2>
+          <MedicinePicker key={version} onSelect={setSelected} />
+          <button
+            className="btn btn-outline"
+            onClick={() => {
+              setSelected(null);
+              setVersion(version + 1);
+            }}
+          >
+            Thêm thuốc mới
+          </button>
+        </Card>
+        <Card>
+          <CatalogForm
+            key={`${selected?.id ?? "new"}-${version}`}
+            token={token}
+            selected={selected}
+            onSaved={() => {
+              setSelected(null);
+              setVersion(version + 1);
+              notify("Đã lưu thuốc trong danh mục");
+            }}
           />
-        </label>
-      </PageHeader>
-      <Card className="overflow-x-auto p-0!">
-        <table className="w-full min-w-[860px] text-left">
-          <thead className="bg-pe-teal-soft">
-            <tr>
-              {["Thuốc", "Số đăng ký", "Loại", "Giá", "Hiển thị"].map((h) => (
-                <th key={h} scope="col" className="px-5 py-3 font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((m) => {
-              const visible = !hiddenMedicines.includes(m.slug);
-              return (
-                <tr key={m.slug} className="border-t border-pe-border">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-4">
-                      <SafeImage src={images.product_placeholder} alt="" className="size-14" sizes="56px" />
-                      <div>
-                        <p className="font-semibold">{m.name}</p>
-                        <p className="text-pe-muted">{m.ingredients.join(", ")}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 whitespace-nowrap tabular-nums">{m.regNo}</td>
-                  <td className="px-5 py-3 whitespace-nowrap">
-                    <RxBadge rx={m.rx} />
-                  </td>
-                  <td className="px-5 py-3 whitespace-nowrap tabular-nums">{money(m.price)}</td>
-                  <td className="px-5 py-3">
-                    <Toggle
-                      checked={visible}
-                      label={`Hiển thị ${m.name}`}
-                      onChange={(v) => {
-                        patch((s) => ({
-                          hiddenMedicines: v
-                            ? s.hiddenMedicines.filter((x) => x !== m.slug)
-                            : [...s.hiddenMedicines, m.slug],
-                        }));
-                        notify(v ? `Đã hiện ${m.name}` : `Đã ẩn ${m.name}`);
-                      }}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!list.length && (
-          <p className="p-8 text-center text-pe-muted">Không thấy thuốc nào khớp &quot;{q}&quot;.</p>
-        )}
-      </Card>
+        </Card>
+      </div>
     </>
+  );
+}
+
+function CatalogForm({
+  token,
+  selected,
+  onSaved,
+}: {
+  token: string;
+  selected: ApiMedicine | null;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<ApiMedicineEdit>(
+    selected ?? {
+      name: "",
+      slug: "",
+      registrationNumber: "",
+      packageSize: "",
+      dosageForm: "",
+      price: null,
+      prescription: false,
+    },
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await apiSaveMedicine(
+        token,
+        {
+          name: form.name.trim(),
+          slug: form.slug.trim(),
+          registrationNumber: form.registrationNumber?.trim() || null,
+          dosageForm: form.dosageForm?.trim() || null,
+          packageSize: form.packageSize?.trim() || null,
+          price: form.price,
+          prescription: form.prescription,
+        },
+        selected?.id,
+      );
+      onSaved();
+    } catch (failure) {
+      setError(apiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="grid gap-3" onSubmit={save}>
+      <h2 className="font-bold">{selected ? "Sửa thuốc" : "Thêm thuốc"}</h2>
+      <Field label="Tên thuốc">
+        <input
+          className="field"
+          value={form.name}
+          required
+          maxLength={200}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+        />
+      </Field>
+      <Field label="Slug">
+        <input
+          className="field"
+          value={form.slug}
+          required
+          maxLength={220}
+          onChange={(e) => setForm({ ...form, slug: e.target.value })}
+        />
+      </Field>
+      <Field label="Số đăng ký">
+        <input
+          className="field"
+          value={form.registrationNumber ?? ""}
+          onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })}
+        />
+      </Field>
+      <Field label="Dạng bào chế">
+        <input
+          className="field"
+          value={form.dosageForm ?? ""}
+          onChange={(e) => setForm({ ...form, dosageForm: e.target.value })}
+        />
+      </Field>
+      <Field label="Quy cách">
+        <input
+          className="field"
+          value={form.packageSize ?? ""}
+          onChange={(e) => setForm({ ...form, packageSize: e.target.value })}
+        />
+      </Field>
+      <Field label="Giá">
+        <input
+          className="field"
+          type="number"
+          min="0"
+          max="999999999999"
+          step="1"
+          value={form.price ?? ""}
+          onChange={(e) => setForm({ ...form, price: e.target.value === "" ? null : Number(e.target.value) })}
+        />
+      </Field>
+      <label>
+        <input
+          type="checkbox"
+          checked={form.prescription}
+          onChange={(e) => setForm({ ...form, prescription: e.target.checked })}
+        />{" "}
+        Thuốc kê đơn
+      </label>
+      {error && (
+        <p role="alert" className="text-pe-danger">
+          {error}
+        </p>
+      )}
+      <button className="btn btn-primary" disabled={busy}>
+        Lưu thuốc
+      </button>
+    </form>
   );
 }

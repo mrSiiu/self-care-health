@@ -16,7 +16,6 @@ export function RoleGate({ allow, children }: { allow: Role[]; children: React.R
   if (!account)
     return (
       <Empty title="Đăng nhập để xem trang này">
-        <p>Bản minh họa có sẵn tài khoản demo cho từng vai trò.</p>
         <Link href={login} className="btn btn-teal mt-5">
           Đăng nhập
         </Link>

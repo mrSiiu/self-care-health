@@ -11,22 +11,20 @@ import {
   apiConfirmMyPrescription,
   apiEditMyPrescription,
   apiGetMyPrescription,
+  apiReadMyPrescription,
   apiUploadPrescription,
   type ApiPrescriptionView,
 } from "@/lib/api-client";
-import { newId } from "@/lib/id";
+import {
+  DraftDoseFields,
+  draftItems,
+  emptyDraftRow,
+  rowsFromPrescription,
+  type DraftRow,
+} from "./draft-fields";
 
 const MAX_API_UPLOAD_MB = 5;
 const API_ACCEPTED_TYPES = ["image/jpeg", "image/png"];
-
-interface DraftRow {
-  key: string;
-  name: string;
-  quantity: string;
-  usage: string;
-}
-
-const emptyRow = (): DraftRow => ({ key: newId("row"), name: "", quantity: "1", usage: "" });
 
 const todayIso = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -39,8 +37,8 @@ const todayIso = () =>
 export function ApiSendPrescription({ token }: { token: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [rx, setRx] = useState<ApiPrescriptionView | null>(null);
-  const [prescribedDate, setPrescribedDate] = useState(todayIso());
-  const [rows, setRows] = useState<DraftRow[]>([emptyRow()]);
+  const [prescribedDate, setPrescribedDate] = useState("");
+  const [rows, setRows] = useState<DraftRow[]>([emptyDraftRow()]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -62,11 +60,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
             key={item.step}
             className={cx(
               "flex items-center gap-2.5 rounded-field px-3 py-2 text-xs font-semibold sm:text-sm",
-              current
-                ? "bg-pe-teal-soft text-pe-teal"
-                : done
-                  ? "text-pe-success"
-                  : "text-pe-muted",
+              current ? "bg-pe-teal-soft text-pe-teal" : done ? "text-pe-success" : "text-pe-muted",
             )}
           >
             <span
@@ -88,23 +82,38 @@ export function ApiSendPrescription({ token }: { token: string }) {
     </ol>
   );
 
-  const loadView = async (id: string) => {
-    const view = await apiGetMyPrescription(token, id);
+  function applyView(view: ApiPrescriptionView) {
     setRx(view);
-    setPrescribedDate(view.prescribedDate ?? todayIso());
-    setRows(
-      view.items.length
-        ? view.items.map((l) => ({
-            key: l.id,
-            name: l.name,
-            quantity: String(l.requestedQuantity ?? 1),
-            usage: l.usage ?? "",
-          }))
-        : [emptyRow()],
-    );
+    setPrescribedDate(view.prescribedDate ?? "");
+    setRows(rowsFromPrescription(view.items));
     setDirty(false);
+  }
+
+  async function loadView(id: string) {
+    const view = await apiGetMyPrescription(token, id);
+    applyView(view);
     return view;
-  };
+  }
+
+  async function readImage() {
+    if (!rx) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await apiReadMyPrescription(token, rx.id, rx.version);
+      applyView(result.prescription);
+      setNotice(
+        result.result === "DA_DOC"
+          ? "Đã đọc ảnh. Đối chiếu từng dòng với đơn gốc trước khi gửi."
+          : "Chưa đọc được ảnh. Bạn có thể nhập tay hoặc thử lại.",
+      );
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Chưa đọc được ảnh đơn.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleFileChange(file?: File) {
     if (!file) return;
@@ -120,7 +129,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
     try {
       const created = await apiUploadPrescription(token, file);
       await loadView(created.id);
-      setNotice("Đã tải ảnh lên kho riêng tư. Hãy nhập các dòng thuốc trên đơn rồi xác nhận gửi dược sĩ.");
+      setNotice("Đã tải ảnh. Bạn có thể đọc ảnh hoặc nhập các dòng thuốc theo đơn.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Chưa tải được ảnh đơn thuốc.");
     } finally {
@@ -130,23 +139,12 @@ export function ApiSendPrescription({ token }: { token: string }) {
   }
 
   function updateRow(key: string, patch: Partial<DraftRow>) {
-    setDirty(true);
+    if (Object.keys(patch).some((key) => key !== "acknowledged")) setDirty(true);
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   }
 
   async function handleSaveDraft(): Promise<ApiPrescriptionView | null> {
     if (!rx) return null;
-    const items = rows
-      .map((r) => ({
-        name: r.name.trim(),
-        quantity: Number(r.quantity),
-        usage: r.usage.trim(),
-      }))
-      .filter((r) => r.name);
-    if (!items.length || items.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1)) {
-      setError("Cần ít nhất một dòng thuốc có tên và số lượng nguyên dương.");
-      return null;
-    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -154,13 +152,13 @@ export function ApiSendPrescription({ token }: { token: string }) {
       await apiEditMyPrescription(token, rx.id, {
         version: rx.version,
         prescribedDate: prescribedDate || null,
-        items,
+        items: draftItems(rows),
       });
       const fresh = await loadView(rx.id);
       setNotice("Đã lưu bản nháp đơn thuốc.");
       return fresh;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chưa lưu được bản nháp.");
+      setError(err instanceof Error ? err.message : "Chưa lưu được bản nháp.");
       return null;
     } finally {
       setBusy(false);
@@ -169,6 +167,10 @@ export function ApiSendPrescription({ token }: { token: string }) {
 
   async function handleConfirm() {
     if (!rx) return;
+    if (rows.some((row) => row.needsReview && !row.acknowledged)) {
+      setError("Đối chiếu các dòng được đánh dấu với đơn gốc trước khi xác nhận.");
+      return;
+    }
     let current = rx;
     if (dirty || current.items.length === 0) {
       const saved = await handleSaveDraft();
@@ -193,7 +195,9 @@ export function ApiSendPrescription({ token }: { token: string }) {
     return (
       <Card className="mx-auto max-w-2xl py-12 text-center">
         <FileCheck2 aria-hidden className="mx-auto size-14 text-pe-teal" />
-        <h1 className="mt-4 text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">Đã gửi đơn cho dược sĩ</h1>
+        <h1 className="mt-4 text-[28px] leading-[1.25] font-bold tracking-[-0.25px] text-pe-ink sm:text-[32px] sm:leading-[1.22] lg:text-[36px]">
+          Đã gửi đơn cho dược sĩ
+        </h1>
         <p className="mx-auto mt-3 max-w-md text-pe-muted">
           Mã đơn: <strong className="text-pe-ink">{rx.id.slice(0, 8)}</strong> · Trạng thái:{" "}
           <strong>Chờ duyệt</strong>. Thuốc kê đơn chỉ đặt được sau khi dược sĩ duyệt.
@@ -207,7 +211,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
             className="btn btn-outline"
             onClick={() => {
               setRx(null);
-              setRows([emptyRow()]);
+              setRows([emptyDraftRow()]);
               setNotice("");
               setError("");
             }}
@@ -223,7 +227,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
     <>
       <PageHeader
         title="Gửi đơn thuốc"
-        desc="Tải ảnh JPEG hoặc PNG tối đa 5 MB lên kho riêng tư, nhập lại các dòng thuốc và xác nhận gửi dược sĩ."
+        desc="Tải ảnh JPEG hoặc PNG tối đa 5 MB, kiểm tra các dòng thuốc rồi xác nhận gửi dược sĩ."
       >
         <Badge tone="teal">Kết nối API</Badge>
       </PageHeader>
@@ -266,9 +270,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
             }}
             className={cx(
               "rounded-card border-2 border-dashed p-8 text-center transition-colors sm:p-10",
-              dragging
-                ? "border-pe-teal bg-pe-teal-soft/70"
-                : "border-pe-teal/45 bg-pe-teal-soft/25",
+              dragging ? "border-pe-teal bg-pe-teal-soft/70" : "border-pe-teal/45 bg-pe-teal-soft/25",
             )}
           >
             <span className="mx-auto grid size-14 place-items-center rounded-full bg-white text-pe-teal shadow-card">
@@ -336,7 +338,20 @@ export function ApiSendPrescription({ token }: { token: string }) {
           </Card>
 
           <Card className="space-y-5">
-            <Field label="Ngày kê trên đơn" hint="Bắt buộc trước khi dược sĩ duyệt đơn bác sĩ (không quá hôm nay).">
+            {rx.hasImage && !rx.items.length && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={busy || dirty}
+                onClick={() => void readImage()}
+              >
+                Đọc ảnh đơn thuốc
+              </button>
+            )}
+            <Field
+              label="Ngày kê trên đơn"
+              hint="Bắt buộc trước khi dược sĩ duyệt đơn bác sĩ (không quá hôm nay)."
+            >
               <input
                 type="date"
                 max={todayIso()}
@@ -356,7 +371,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
                   type="button"
                   onClick={() => {
                     setDirty(true);
-                    setRows((prev) => [...prev, emptyRow()]);
+                    setRows((prev) => [...prev, emptyDraftRow()]);
                   }}
                   className="btn btn-outline min-h-9 px-3 text-sm"
                 >
@@ -413,6 +428,7 @@ export function ApiSendPrescription({ token }: { token: string }) {
                       onChange={(e) => updateRow(row.key, { usage: e.target.value })}
                     />
                   </Field>
+                  <DraftDoseFields row={row} change={(fields) => updateRow(row.key, fields)} />
                 </div>
               ))}
             </div>

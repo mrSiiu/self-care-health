@@ -27,6 +27,12 @@ class OrderController {
     return orders.create(user(auth), key, request);
   }
 
+  @PostMapping("/quote")
+  OrderService.Quote quote(@RequestHeader(value = AUTHORIZATION, required = false) String auth,
+                           @RequestBody @Valid OrderService.QuoteRequest request) {
+    return orders.quoteCheckout(user(auth), request);
+  }
+
   @GetMapping
   List<OrderService.Header> list(@RequestHeader(value = AUTHORIZATION, required = false) String auth,
                                  @RequestParam(defaultValue = "0") int page) {

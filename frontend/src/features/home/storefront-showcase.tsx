@@ -4,53 +4,23 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { images } from "@/assets/images";
 import { SafeImage } from "@/components/media/safe-image";
-import { Badge, Card, Notice, RxBadge } from "@/components/ui";
-import {
-  ChevronRight,
-  Clock,
-  MapPin,
-  Package,
-  Sparkles,
-  Store,
-} from "@/components/ui/icons";
-import { MedicineCard } from "@/features/medicines/medicine-card";
+import { Card, Notice, RxBadge } from "@/components/ui";
+import { ChevronRight, Package, Sparkles, Store } from "@/components/ui/icons";
 import { packshotForMedicine } from "@/features/medicines/packshot";
 import { apiListMedicines, type ApiMedicine } from "@/lib/api-client";
-import { PHARMACIES } from "@/mocks";
-import { useStore } from "@/store";
-import { cx, money } from "@/lib/utils";
+import { comparePrices, cx, money } from "@/lib/utils";
 import { container } from "./container";
-import { BRANCH_CHANGE_EVENT, dispatchBranchChange } from "./pharmacy-hub";
 
-/**
- * Kệ "Thuốc nổi bật tại nhà thuốc" lấy cảm hứng từ khung Sản phẩm bán chạy của Long Châu:
- * - Huy hiệu viên thuốc nổi giữa mép trên khung xanh ngọc đậm
- * - Chuyển đổi giữa dữ liệu máy chủ (DAV) và dữ liệu mẫu theo chi nhánh
- * - Lưới 4 cột thẻ sản phẩm trắng rõ nét, tuân thủ đầy đủ quy tắc kê đơn L1/L2
- */
 export function StorefrontShowcase() {
-  const { visibleMedicines, authMode } = useStore();
-  const [branchId, setBranchId] = useState(PHARMACIES[0].id);
   const [kind, setKind] = useState<"all" | "otc" | "rx">("all");
   const [sort, setSort] = useState<"featured" | "price_asc" | "price_desc">("featured");
-  const [source, setSource] = useState<"auto" | "api" | "demo">("auto");
-  const useApi = source === "api" || (source === "auto" && authMode === "api");
 
   const [apiItems, setApiItems] = useState<ApiMedicine[]>([]);
-  const [apiLoading, setApiLoading] = useState(false);
+  const [apiLoading, setApiLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onBranch = (e: Event) => {
-      const next = (e as CustomEvent<string>).detail;
-      if (next && PHARMACIES.some((p) => p.id === next)) setBranchId(next);
-    };
-    window.addEventListener(BRANCH_CHANGE_EVENT, onBranch);
-    return () => window.removeEventListener(BRANCH_CHANGE_EVENT, onBranch);
-  }, []);
-
-  useEffect(() => {
-    if (!useApi) return;
     let active = true;
     const timer = setTimeout(() => {
       setApiLoading(true);
@@ -76,29 +46,13 @@ export function StorefrontShowcase() {
       active = false;
       clearTimeout(timer);
     };
-  }, [useApi, kind]);
-
-  const activeBranch = PHARMACIES.find((p) => p.id === branchId) ?? PHARMACIES[0];
-  const stocked = visibleMedicines
-    .filter((m) => activeBranch.stock.includes(m.slug))
-    .filter((m) => kind === "all" || m.rx === (kind === "rx"))
-    .sort((a, b) => {
-      if (sort === "price_asc") return a.price - b.price;
-      if (sort === "price_desc") return b.price - a.price;
-      return 0;
-    })
-    .slice(0, 8);
+  }, [kind, retry]);
 
   const displayedApiItems = [...apiItems].sort((a, b) => {
-    if (sort === "price_asc") return Number(a.price) - Number(b.price);
-    if (sort === "price_desc") return Number(b.price) - Number(a.price);
+    if (sort === "price_asc") return comparePrices(a.price, b.price, false);
+    if (sort === "price_desc") return comparePrices(a.price, b.price, true);
     return 0;
   });
-
-  function selectBranch(id: string) {
-    setBranchId(id);
-    dispatchBranchChange(id);
-  }
 
   return (
     <section className="bg-transparent py-10 sm:py-14">
@@ -135,61 +89,12 @@ export function StorefrontShowcase() {
               <div className="relative z-10 flex flex-1 flex-col justify-between gap-4">
                 {/* Hàng điều khiển 1: thông tin chi nhánh / nguồn + nút chuyển nguồn */}
                 <div className="flex flex-wrap items-center justify-between gap-3 text-white">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm">
-                    <Badge tone={useApi ? "teal" : "amber"}>
-                      {useApi ? "Kết nối API" : "Dữ liệu minh họa"}
-                    </Badge>
-                    {!useApi ? (
-                      <>
-                        <span className="inline-flex items-center gap-1.5 text-white/95">
-                          <MapPin aria-hidden className="size-4 text-pe-teal-soft" />
-                          {activeBranch.address} ({activeBranch.distanceKm.toLocaleString("vi-VN")} km)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-white/90">
-                          <Clock aria-hidden className="size-4 text-pe-teal-soft" />
-                          {activeBranch.hours}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-white/95">
-                        Đối chiếu Cục Quản lý Dược – Bộ Y tế. Giá và tồn xác nhận khi đặt.
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="inline-flex rounded-full border border-white/15 bg-pe-teal-deep/65 p-0.5 text-xs font-semibold backdrop-blur-xs">
-                      <button
-                        type="button"
-                        aria-pressed={useApi}
-                        onClick={() => setSource("api")}
-                        className={cx(
-                          "rounded-full px-3 py-1 transition-colors",
-                          useApi ? "bg-white text-pe-teal-dark" : "text-white hover:bg-white/10",
-                        )}
-                      >
-                        Máy chủ (DAV)
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={!useApi}
-                        onClick={() => setSource("demo")}
-                        className={cx(
-                          "rounded-full px-3 py-1 transition-colors",
-                          !useApi ? "bg-white text-pe-teal-dark" : "text-white hover:bg-white/10",
-                        )}
-                      >
-                        Dữ liệu mẫu
-                      </button>
-                    </div>
-
-                    <Link
-                      href="/medicines"
-                      className="inline-flex items-center gap-0.5 text-xs font-bold text-white drop-shadow-xs hover:underline sm:text-sm"
-                    >
-                      Xem tất cả <ChevronRight aria-hidden className="size-4" />
-                    </Link>
-                  </div>
+                  <Link
+                    href="/medicines"
+                    className="inline-flex items-center gap-0.5 text-xs font-bold text-white drop-shadow-xs hover:underline sm:text-sm"
+                  >
+                    Xem tất cả <ChevronRight aria-hidden className="size-4" />
+                  </Link>
                 </div>
 
                 {/* Chú thích ngắn bên trái, giữ thoáng phần hình minh họa bên phải */}
@@ -208,93 +113,71 @@ export function StorefrontShowcase() {
             <div className="p-4 pt-3 sm:p-6 sm:pt-4">
               {/* Hàng điều khiển 2: chip chi nhánh + bộ lọc Rx / OTC */}
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-              {!useApi ? (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn chi nhánh nhà thuốc">
-                  {PHARMACIES.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={p.id === activeBranch.id}
-                      onClick={() => selectBranch(p.id)}
-                      className={cx(
-                        "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-                        p.id === activeBranch.id
-                          ? "bg-white text-pe-teal-dark shadow-card"
-                          : "bg-white/15 text-white hover:bg-white/25",
-                      )}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              ) : (
                 <span className="text-xs font-medium text-white/85">
                   {apiLoading ? "Đang tải danh mục DAV..." : `Hiển thị ${apiItems.length} thuốc đầu tiên`}
                 </span>
-              )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 tabular-nums">
-                  {useApi ? displayedApiItems.length : stocked.length} sản phẩm
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 tabular-nums">
+                    {displayedApiItems.length} sản phẩm
+                  </span>
 
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc loại thuốc">
-                  {(
-                    [
-                      ["all", "Tất cả"],
-                      ["otc", "Không kê đơn"],
-                      ["rx", "Thuốc kê đơn"],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={kind === id}
-                      onClick={() => setKind(id)}
-                      className={cx(
-                        "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
-                        kind === id
-                          ? "bg-pe-teal-soft text-pe-teal-dark"
-                          : "bg-white/10 text-white/90 hover:bg-white/20",
-                      )}
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc loại thuốc">
+                    {(
+                      [
+                        ["all", "Tất cả"],
+                        ["otc", "Không kê đơn"],
+                        ["rx", "Thuốc kê đơn"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={kind === id}
+                        onClick={() => setKind(id)}
+                        className={cx(
+                          "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                          kind === id
+                            ? "bg-pe-teal-soft text-pe-teal-dark"
+                            : "bg-white/10 text-white/90 hover:bg-white/20",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="inline-flex items-center">
+                    <span className="sr-only">Sắp xếp sản phẩm</span>
+                    <select
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value as "featured" | "price_asc" | "price_desc")}
+                      className="h-9 rounded-full border border-white/20 bg-pe-teal-deep/70 px-3 text-xs font-semibold text-white focus-visible:ring-2 focus-visible:ring-pe-teal-soft sm:h-8"
                     >
-                      {label}
-                    </button>
-                  ))}
+                      <option value="featured" className="text-pe-ink">
+                        Nổi bật
+                      </option>
+                      <option value="price_asc" className="text-pe-ink">
+                        Giá thấp → cao
+                      </option>
+                      <option value="price_desc" className="text-pe-ink">
+                        Giá cao → thấp
+                      </option>
+                    </select>
+                  </label>
                 </div>
-
-                <label className="inline-flex items-center">
-                  <span className="sr-only">Sắp xếp sản phẩm</span>
-                  <select
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value as "featured" | "price_asc" | "price_desc")}
-                    className="h-9 rounded-full border border-white/20 bg-pe-teal-deep/70 px-3 text-xs font-semibold text-white focus-visible:ring-2 focus-visible:ring-pe-teal-soft sm:h-8"
-                  >
-                    <option value="featured" className="text-pe-ink">
-                      Nổi bật
-                    </option>
-                    <option value="price_asc" className="text-pe-ink">
-                      Giá thấp → cao
-                    </option>
-                    <option value="price_desc" className="text-pe-ink">
-                      Giá cao → thấp
-                    </option>
-                  </select>
-                </label>
               </div>
-            </div>
 
-            {/* Lưới 4 cột thẻ sản phẩm trắng */}
-            {useApi ? (
-              apiError ? (
+              {/* Lưới 4 cột thẻ sản phẩm trắng */}
+              {apiError ? (
                 <Notice tone="danger" title="Chưa kết nối được máy chủ DAV">
                   <p className="text-sm">{apiError}</p>
                   <button
                     type="button"
-                    onClick={() => setSource("demo")}
+                    onClick={() => setRetry((n) => n + 1)}
                     className="btn btn-outline mt-3 min-h-9 rounded-full bg-white text-sm"
                   >
-                    Xem dữ liệu mẫu thay thế
+                    Thử lại
                   </button>
                 </Notice>
               ) : displayedApiItems.length > 0 ? (
@@ -328,7 +211,10 @@ export function StorefrontShowcase() {
                         </Link>
                         <div className="mt-3.5 flex flex-1 flex-col">
                           <h3 className="line-clamp-2 min-h-[44px] text-[15px] leading-[1.4] font-medium text-pe-ink sm:text-base">
-                            <Link href={`/medicines/${med.slug}`} className="hover:text-pe-teal hover:underline">
+                            <Link
+                              href={`/medicines/${med.slug}`}
+                              className="hover:text-pe-teal hover:underline"
+                            >
                               {med.name}
                             </Link>
                           </h3>
@@ -338,7 +224,7 @@ export function StorefrontShowcase() {
                             </p>
                           ) : (
                             <p className="mt-2 text-lg leading-[1.2] font-bold text-pe-ink tabular-nums sm:text-xl">
-                              {money(Number(med.price))}
+                              {money(med.price)}
                               <span className="ml-1 text-xs font-medium text-pe-muted">/ {unit}</span>
                             </p>
                           )}
@@ -354,7 +240,7 @@ export function StorefrontShowcase() {
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-md bg-pe-teal-soft px-2 py-0.5 text-xs font-semibold text-pe-teal-dark">
-                                <Package aria-hidden className="size-3" /> Giao nhanh tận nơi
+                                <Package aria-hidden className="size-3" /> Có thể chọn giao hàng
                               </span>
                             )}
                             {med.registrationNumber && (
@@ -364,13 +250,13 @@ export function StorefrontShowcase() {
                             )}
                           </div>
                           <Link
-                            href={med.prescription ? "/submit-prescription" : `/medicines/${med.slug}`}
+                            href={`/medicines/${med.slug}`}
                             className={cx(
                               "btn mt-auto min-h-11 w-full justify-center rounded-full text-[15px] leading-[1.2] font-semibold",
                               med.prescription ? "btn-prescription" : "btn-primary",
                             )}
                           >
-                            {med.prescription ? "Gửi đơn thuốc" : "Chọn mua"}
+                            Xem điều kiện đặt
                           </Link>
                         </div>
                       </article>
@@ -381,28 +267,15 @@ export function StorefrontShowcase() {
                 <Card className="text-center text-pe-muted">
                   {apiLoading ? "Đang tải sản phẩm từ máy chủ..." : "Chưa có sản phẩm phù hợp bộ lọc."}
                 </Card>
-              )
-            ) : stocked.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-                {stocked.map((med) => (
-                  <MedicineCard key={med.slug} med={med} />
-                ))}
+              )}
+              <div className="mt-6 flex justify-center">
+                <Link
+                  href="/medicines"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-7 text-sm font-bold text-pe-teal-dark shadow-card transition-colors hover:bg-pe-teal-soft"
+                >
+                  Xem toàn bộ danh mục thuốc <ChevronRight aria-hidden className="size-4" />
+                </Link>
               </div>
-            ) : (
-              <Card className="text-center text-pe-muted">
-                Chi nhánh này chưa có sản phẩm phù hợp bộ lọc hiện tại. Hãy chọn chi nhánh khác hoặc xem toàn
-                bộ danh mục.
-              </Card>
-            )}
-
-            <div className="mt-6 flex justify-center">
-              <Link
-                href="/medicines"
-                className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-7 text-sm font-bold text-pe-teal-dark shadow-card transition-colors hover:bg-pe-teal-soft"
-              >
-                Xem toàn bộ danh mục thuốc <ChevronRight aria-hidden className="size-4" />
-              </Link>
-            </div>
             </div>
           </div>
         </div>
